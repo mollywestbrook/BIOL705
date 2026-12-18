@@ -1,0 +1,58 @@
+---
+title: "Question 11"
+author: "Molly Westbrook"
+date: "2023-05-13"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+## Question 11
+
+```{r}
+set.seed(32917)
+
+#original function from lab 13:
+powercalc <- function(nc, pc, nw, pw, alpha) {
+nreps = 0
+for (i in 1:1000) {
+control_eth = rbinom(1, nc, pc)
+control_noeth = nc - control_eth
+wasp_eth = rbinom(1, nw, pw)
+wasp_noeth = nw - wasp_eth
+c1 <- c(control_eth, wasp_eth)
+c2 <- c(control_noeth, wasp_noeth)
+testtable <- cbind(c1, c2)
+pval = fisher.test(testtable)$p.value
+if (pval < alpha) {
+nreps = nreps + 1
+}
+}
+return(nreps/1000)
+}
+
+#with our variables from Q11:
+alpha_0.01 <- powercalc(50, 0.2, 50, 0.5, 0.01)
+alpha_0.05 <- powercalc(50, 0.2, 50, 0.5, 0.05)
+alpha_0.1 <- powercalc(50, 0.2, 50, 0.5, 0.1)
+alpha_0.15 <- powercalc(50, 0.2, 50, 0.5, 0.15)
+alpha_0.2 <- powercalc(50, 0.2, 50, 0.5, 0.2)
+
+alpha <- c(0.01, 0.05, 0.1, 0.15, 0.2)
+power <- c(alpha_0.01, alpha_0.05, alpha_0.1, alpha_0.15, alpha_0.2)
+df <- as.data.frame(cbind(alpha, power))
+
+ggplot(df, aes(x=alpha, y=power))+
+  geom_point(size=1)+
+  geom_line()+
+  theme_classic()+
+  theme(text=element_text(size=20))
+```
+
+
+As you increase alpha, you decrease the rate of false discoveries (type 1 error). However, you decrease power as well. 

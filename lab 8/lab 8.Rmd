@@ -1,0 +1,216 @@
+---
+title: "Lab 8"
+author: "Molly Westbrook"
+date: "2023-03-30"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+```
+
+## Q1
+
+1ai) Plot of geometric pdf:
+
+```{r}
+possibilities <- dgeom(0:50, 0.1)
+plot(c(0:50), possibilities, xlab="x", ylab="P(X=x)")
+```
+
+1aii. Simulate some random variables
+
+```{r}
+#just one, as an example:
+
+singlerun <- rgeom(5, 0.1)
+singlerun
+mean(singlerun)
+
+#and let's do this 1000 times:
+
+manyrun5 <- replicate(1000, mean(rgeom(5, 0.1)))
+hist(manyrun5, xlab="Geometric Sample Mean", ylab="Count")
+qqnorm(manyrun5)
+qqline(manyrun5)
+shapiro.test(manyrun5)
+```
+
+The p-value of a shapiro test is very, very small.
+
+1aiii. Do the same with an n of 50.
+
+```{r}
+manyrun50 <- replicate(1000, mean(rgeom(50, 0.1)))
+hist(manyrun50, xlab="Geometric Sample Mean", ylab="Count")
+qqnorm(manyrun50)
+qqline(manyrun50)
+shapiro.test(manyrun50)
+
+```
+The p-value of our shapiro test is 0.0001.
+
+1aiv. Plot how the p-value varies in a shapiro-wilk test:
+
+```{r}
+#I will use apply instead of a for loop. Create the n:
+n = round(10^seq(from = log10(10), to = log10(1000), length.out = 50))
+
+#put replicate inside a function so I can specify parameters with ease:
+runtherep_function <- function(x){
+  replicate(1000, mean(rgeom(x, 0.1)))
+}
+
+#generate my means matrix
+means <- sapply(n, runtherep_function)
+#apply shapiro test
+pvalues_tmp <- apply(means, 2, shapiro.test)
+#extract p-values
+pvalues <- do.call(rbind,lapply(pvalues_tmp,function(v){v$p.value}))
+#bind them together with their corresponding n values
+testdf <- as.data.frame(cbind(pvalues, n))
+#generate the plot
+ggplot(testdf, aes(x=n, y=V1))+
+  geom_point(size=1)+
+  xlab("Size of N")+
+  ylab("P Value")+
+  scale_y_log10()+
+  theme_classic()+
+  theme(text = element_text(size=15))
+```
+
+A. Around sample size n=100 the curve begins to taper off at about p=0.1.
+
+1b. Do some of these again but with a beta distribution instead:
+
+1bi. Plot of beta distribution:
+```{r}
+possibilities_beta <- dbeta(seq(0,1,length.out=50), shape1=0.7, shape2=0.9)
+plot(seq(0,1,length.out=50), possibilities_beta, xlab="x", ylab="P(X=x)")
+```
+
+1bii.
+
+```{r}
+n = round(10^seq(from = log10(10), to = log10(1000), length.out = 50))
+
+#put replicate inside a function so I can specify parameters with ease:
+runtherep_function <- function(x){
+  replicate(1000, mean(rbeta(x, 0.7, 0.9)))
+}
+
+#generate my means matrix
+means <- sapply(n, runtherep_function)
+#apply shapiro test
+pvalues_tmp <- apply(means, 2, shapiro.test)
+#extract p-values
+pvalues <- do.call(rbind,lapply(pvalues_tmp,function(v){v$p.value}))
+#bind them together with their corresponding n values
+testdf <- as.data.frame(cbind(pvalues, n))
+#generate the plot
+ggplot(testdf, aes(x=n, y=V1))+
+  geom_point(size=1)+
+  xlab("Size of N")+
+  ylab("P Value")+
+  scale_y_log10()+
+  theme_classic()+
+  theme(text = element_text(size=15))
+```
+This one is a little more variable. But after n=100 values it's a little more likely that the p-value will be >0.05. 
+
+1C. The same with the wibull distribution.
+
+1ci. 
+
+```{r}
+possibilities_weibull <- dweibull(0:10, 0.5, 1)
+plot(c(0:10), possibilities_weibull, xlab="x", ylab="P(X=x)")
+```
+1cii.
+
+```{r}
+n = round(10^seq(from = log10(10), to = log10(1000), length.out = 50))
+
+#put replicate inside a function so I can specify parameters with ease:
+runtherep_function <- function(x){
+  replicate(1000, mean(rweibull(x, 0.5, 1)))
+}
+
+#generate my means matrix
+means <- sapply(n, runtherep_function)
+#apply shapiro test
+pvalues_tmp <- apply(means, 2, shapiro.test)
+#extract p-values
+pvalues <- do.call(rbind,lapply(pvalues_tmp,function(v){v$p.value}))
+#bind them together with their corresponding n values
+testdf <- as.data.frame(cbind(pvalues, n))
+#generate the plot
+ggplot(testdf, aes(x=n, y=V1))+
+  geom_point(size=1)+
+  xlab("Size of N")+
+  ylab("P Value")+
+  scale_y_log10()+
+  theme_classic()+
+  theme(text = element_text(size=15))
+```
+A. The p-value tapers off after about n=300, but it never really approaches >0.05. However, the shapiro-wilk test can be a little weird sometimes so that may be playing a role. Looking at the data would probably confirm the result. 
+
+## Q2.
+
+2ai. Using Phillips code to check our rate of type I errors:
+
+```{r}
+pvals = replicate(n = 1000, {
+x = rnorm(n = 25, mean = 20, sd = 1)
+y = rnorm(n = 25, mean = 20, sd = 1)
+t.test(x = x, y = y)$p.value
+})
+
+sum(pvals < 0.05)/length(pvals)
+```
+Seeing as a p-value is literally a probability, we should be under 0.05 about 5% of the time, which we indeed are. 
+
+2aii.
+
+```{r}
+pvals = replicate(n = 1000, {
+x = rlnorm(n = 20, meanlog=3, sdlog = 1)
+y = rlnorm(n = 20, meanlog = 3, sdlog = 1)
+t.test(x = x, y = y)$p.value
+})
+
+sum(pvals < 0.05)/length(pvals)
+```
+
+This time the p-value is 0.028, which means we would be more likely to make a type i error with a misattribution like this. This is pretty dangerous, as it could mean you think a result may be statistically significant when in reality it is not.
+
+2bi
+
+```{r}
+pvals = replicate(n = 1000, {
+x = rpois(n=1, lambda=50)
+y = rpois(n=1, lambda=50)
+poisson.test(x = c(x,y))$p.value
+})
+
+sum(pvals < 0.05)/length(pvals)
+```
+Yes, the value is 0.04.
+
+2bii.
+```{r}
+pvals = replicate(n = 1000, {
+x = round(rnorm(n=1,mean=50, sd=10))
+y = round(rnorm(n=1,mean=50, sd=10))
+poisson.test(x = c(x,y))$p.value
+})
+
+sum(pvals < 0.05)/length(pvals)
+```
+This time the p-value is higher, at about 0.15, meaning we would be more likely to accept the null and less likely to make a type i error. I think this implies that using tests designed for one distribution with another distribution depends on the context of the misatribution. Either way, it is more likely to cause some kind of error in accepting or rejecting the null. 

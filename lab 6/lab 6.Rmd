@@ -1,0 +1,256 @@
+---
+title: "Lab 6"
+author: "Molly Westbrook"
+date: "2023-03-02"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+library(lme4, quiet = TRUE) 
+```
+
+## Q1
+
+```{r}
+treegrowth = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/mntreeringdat.csv",
+sep = ",", header = TRUE)
+```
+
+1a: How does temperature affect tree growth? Make a scatter plot with mean annual temperature
+(treegrowth$mat) on the x-axis and ring width (treegrowth$rw_mm) on the y-axis.
+
+```{r}
+plot(x = treegrowth$mat, y = treegrowth$rw_mm, xlab = "Mean Annual Temperature (C)",
+ylab = "Ring width (mm)")
+
+model_1a = lm(formula = rw_mm ~ 1 + mat, data = treegrowth)
+coef(model_1a)
+abline(a = coef(model_1a)["(Intercept)"], b = coef(model_1a)["mat"])
+
+```
+Seems like there is a direct positive correlation between mean annual temperature and ring width.
+
+1b. Do the same thing but with Precipitation:
+```{r}
+plot(x = treegrowth$precip, y = treegrowth$rw_mm, xlab = "Precipitation ",
+ylab = "Ring width (mm)")
+
+model_1b = lm(formula = rw_mm ~ 1 + precip, data = treegrowth)
+coef(model_1b)
+abline(a = coef(model_1b)["(Intercept)"], b = coef(model_1b)["precip"])
+```
+
+Okay, so a simple linear model might not be the answer here. It seems like there are some subgroups forming related to precipitation that might have separate trends, potentially related to elevation. In fact, let's color code it just to be sure:
+
+```{r}
+plot(x = treegrowth$precip, y = treegrowth$rw_mm, col=treegrowth$elev_m, xlab = "Precipitation ",
+ylab = "Ring width (mm)")
+
+model_1b = lm(formula = rw_mm ~ 1 + precip, data = treegrowth)
+coef(model_1b)
+abline(a = coef(model_1b)["(Intercept)"], b = coef(model_1b)["precip"])
+
+#there we go.
+
+```
+
+
+1c. How do temperature AND precipitation affect growth? Specify two independent predictors plus
+a multiplicative interaction term as follows:
+
+```{r}
+plot(x = treegrowth$mat, y = treegrowth$rw_mm, col=treegrowth$elev_m,
+     xlab = "Mean Annual Temperature (C)", ylab = "Ring width (mm)")
+
+model_1c = lm(formula = rw_mm ~ 1 + mat + precip + mat:precip, data = treegrowth)
+coef(model_1c)
+abline(a = coef(model_1c)["(Intercept)"], b = coef(model_1c)["mat"])
+
+plot(x = treegrowth$precip, y = treegrowth$rw_mm, col=treegrowth$elev_m, xlab = "Precipitation",
+ylab = "Ring width (mm)")
+
+model_1c = lm(formula = rw_mm ~ 1 + mat + precip + mat:precip, data = treegrowth)
+coef(model_1c)
+abline(a = coef(model_1c)["(Intercept)"], b = coef(model_1c)["precip"])
+```
+There's definitely a trend, and the slope is shallower than 1a for the mean annual temperature term, but I feel like this doesn't mean too much due to the fact that there are three elevation groups all together here. I also plotted this with Precipitation and that figure doesn't really look like I could draw any takeaways from it. Either way, it still seems like temp increases growth and precipitation decreases growth, but I wouldn't put too much stock in that conclusion. 
+
+## Q2
+
+```{r}
+tsuga = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/tshesdlg.csv",
+sep = ",", header = TRUE, colClasses = c("factor", "factor", "factor",
+"factor", "character", "numeric", "numeric", "factor"))
+```
+
+2a.
+
+```{r}
+model_2a = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga,
+family = "binomial")
+coef(model_2a)
+
+```
+
+```{r}
+#Case 1:
+
+p1 <- 1/(1 + exp(-(coef(model_2a)["(Intercept)"])))
+p1
+
+p2 <- 1/(1 + exp(-(coef(model_2a)["(Intercept)"] + coef(model_2a)["wood1"])))
+p2
+
+p3 <- 1/(1 + exp(-(coef(model_2a)["(Intercept)"] + coef(model_2a)["ivy1"])))
+p3
+
+p4 <- 1/(1 + exp(-(coef(model_2a)["(Intercept)"] + coef(model_2a)["wood1"] + 
+                     coef(model_2a)["ivy1"] + coef(model_2a)["wood1:ivy1"])))
+p4
+```
+
+2b. Block level effects
+
+```{r}
+#we'll do these one at a time, by hand
+#even though I think you could probably sapply glm via block level effects?
+#I may try that after just to see if I can do it
+
+tsuga_block1 <- tsuga %>%
+  filter(block == 1)
+model_block1 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block1,
+family = "binomial")
+model1 <- coef(model_block1)
+
+tsuga_block2 <- tsuga %>%
+  filter(block == 2)
+model_block2 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block2,
+family = "binomial")
+model2 <- coef(model_block2)
+
+# tsuga_block3 <- tsuga %>%
+#   filter(block == 3)
+# model_block3 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block3,
+# family = "binomial")
+# coef(model_block3)
+
+tsuga_block4 <- tsuga %>%
+  filter(block == 4)
+model_block4 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block4,
+family = "binomial")
+model4 <- coef(model_block4)
+
+tsuga_block5 <- tsuga %>%
+  filter(block == 5)
+model_block5 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block5,
+family = "binomial")
+model5 <- coef(model_block5)
+
+tsuga_block6 <- tsuga %>%
+  filter(block == 6)
+model_block6 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block6,
+family = "binomial")
+model6 <-coef(model_block6)
+
+tsuga_block7 <- tsuga %>%
+  filter(block == 7)
+model_block7 = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data = tsuga_block7,
+family = "binomial")
+model7 <-coef(model_block7)
+
+modelcoefs_longhand <- cbind(model1, model2, model4, model5, model6, model7)
+modelcoefs_longhand
+
+#and then the short way >:)
+extractcoefs <- function(x){
+  model = glm(formula = status_2012 ~ 1 + wood + ivy + wood:ivy, data=x, family="binomial")
+  return(coef(model))
+}
+tsuga_blocks <- split(tsuga, tsuga$block)
+modelcoefs_shorthand <- sapply(tsuga_blocks, extractcoefs)
+modelcoefs_shorthand
+```
+2c. 
+
+```{r}
+model_2c = glmer(formula = status_2012 ~ 1 + (1 | block) + wood + ivy +
+wood:ivy, data = tsuga, family = binomial(link = "logit"))
+coefs_2c_all <- coef(model_2c)
+coefs_2c_fix <- fixef(model_2c)
+coefs_2c_ran <- ranef(model_2c)
+coefs_2c_all
+coefs_2c_fix
+coefs_2c_ran
+```
+2d. 
+```{r}
+model_2d = glmer(formula = status_2012 ~ 1 + wood + ivy + wood:ivy +
+(1 + wood + ivy + wood:ivy | block), data = tsuga, family = binomial(link = "logit"))
+coefs_2d <- coef(model_2d)
+coefs_2d
+```
+Generally, each block has the same trends in that all slopes that all intercepts that are negative remain negative, and all that are positive are positive. And all the wood slopes are still positive, and all the ivy slopes are still negative. The real variance happens in the wood1:ivy1 column, and here it is really easy to see 2012 status is positively correlated with this block. Kind of interesting. I guess plants can compensate for wood better when invasive ivy is removed. 
+
+## Q3
+
+3a.
+
+```{r}
+
+#add tsuga growth:
+tsuga <- tsuga %>%
+  mutate(growth = ht_cm_2012 - ht_cm_2011)
+
+```
+
+3b. These are continuous data, so a normal distribution is the one to use.
+
+3c. 
+
+```{r}
+
+model_3c = lmer(formula = growth ~ 1 + wood + ivy + wood:ivy + 
+                  (1 + wood + ivy + wood:ivy | block), data = tsuga)
+fixef(model_3c)
+ranef(model_3c)
+```
+I allowed both the slope and the intercepts to vary, just because we don't know the conditions the blocks were in (see the elevation from Q1), therefore there might be some factors in the environment that will impact growth beyond just the wood and ivy treatments, which I think is the case as these slopes are tending to vary much more for growth than they did for just survival.
+
+3d.
+```{r}
+fixedterms <- fixef(model_3c)
+b0 <- fixedterms[1]
+b1 <- fixedterms[2]
+b2 <- fixedterms[3]
+b3 <- fixedterms[4]
+
+#no wood, yes ivy relative to no wood, no ivy:
+
+p1 <- (b0+b2)/b0
+p1
+
+#yes wood, no ivy relative to no wood no ivy:
+
+p2 <- (b0+b1)/b0
+p2
+
+#yes wood, yes ivy relative to no wood no ivy:
+
+p3 <- (b0+b1+b2+b3)/b0
+p3
+
+```
+Seems like, according to these analyses, ivy tends to have a bad effect on the Tsuga growth, whereas the rotting wood actually benefits slightly. Both together is still negative, likely because the rotting wood is also helping the ivy grow, which then outcompetes the Tsuga. But this is not nearly as bad as just Ivy alone, so may still help the Tsuga if you didn't have time to remove the ivy.
+
+## Q4
+
+Based on this analysis, generally speaking rotting wood tends to help the plants survive and ivy tends to harm the planets. Both in growth and survival, when Ivy is present things tend to be bad, survival decreases and growth is relatively worse. Rotting wood nearly always helps, alone. However, when both rotting wood and ivy are present, growth is positively correlated, maybe compensating for the presence of the ivy.
+
+However, it would help to know the conditions the plants are growing in. Survival is not so black and white as growth, and depending on the conditions, if both ivy and wood are present, things may be okay, but it would help to know more about the ranges the managers are planting.
+
+Overall, rotting wood generally always helps, so I would recommend to include it in the planting. I would also say remove ivy if possible.

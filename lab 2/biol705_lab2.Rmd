@@ -1,0 +1,299 @@
+---
+title: "BIOL705 Lab 2"
+author: "Molly Westbrook"
+date: "2023-02-02"
+output:
+  pdf_document: default
+  html_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Q1:
+
+After our experience testing (and rejecting) a student-based random number generator, you decide to perform the same test of the psuedo-random number generator built into R.
+
+Q1a: Before we do our simulation, recall in lecture we calculated from first principles the probability that the 4 numbers include at least one duplicate --- assuming the numbers are truly uniform random numbers. Report this result here to remind yourself (see lecture notes for code to do this calculation).
+
+```{r}
+
+#using the code Phillip gave in class:
+
+prob <- 1 - prod((20:17)/20)
+prob
+
+```
+
+Q1b: If you execute the following simulation code (you can just copy it out of the pdf, but make sure you understand each line of the code) testing R's psuedo-random number generator, what proportion of simulated students have duplicates?
+
+```{r}
+set.seed(seed = 1) # set the random number generator 'seed' for reproducibility
+dupCount = 0
+nReplicates = 40 # we have 40 students
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+# for each student, draw 4 random integers from 1 to 20
+randomNums = sample(x = 1:20, size = 4, replace = TRUE)
+# are any of these 4 duplicated?
+if (any(duplicated(randomNums))) {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#when set seed it's always 0.325
+#when don't set seed, it varies a bit: 0.325, 0.2, 0.275, 0.275 etc
+
+```
+
+Q1c: The set.seed command above acts to reset R's pseudo-random number generator so it generate the same sequence of "random" numbers with each run. If you delete the set.seed command, note that there is now variation between repeated runs of the simulation (try this and see!). This variation is expected and is not a sign of a poor random number generator (consider 40 students each rolling a truly random 20-sided dice --- you shouldn't be surprised if the observed proportion of students with duplicates is a little more or less than the analytic expectation). How does increasing the number of simulated students (say to 10000) affect this run-to-run variation in the proportion with duplicates?
+
+```{r}
+dupCount = 0
+nReplicates = 40 # we have 40 students
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+# for each student, draw 4 random integers from 1 to 20
+randomNums = sample(x = 1:20, size = 4, replace = TRUE)
+# are any of these 4 duplicated?
+if (any(duplicated(randomNums))) {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#molly ran the above code a bunch of times, here it is below for nRep=10000
+dupCount = 0
+nReplicates = 10000 # we have 10000 students
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+# for each student, draw 4 random integers from 1 to 20
+randomNums = sample(x = 1:20, size = 4, replace = TRUE)
+# are any of these 4 duplicated?
+if (any(duplicated(randomNums))) {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#some answers: 0.303, 0.277, 0.279, 0.289
+
+```
+
+A: There is still variation in the proportion of duplicates, though with only 40 students its seems the variance tends to change by .25 step intervals, whereas for 10000 students, variance changes by much smaller intervals (ie, down to 0.001).
+
+Q1d: After comparing the expected probability from part 1a to the answer you're getting in part 1c, what would you conclude about R's psuedo-random number generator?
+
+A: R's number generator to me (a human) seems good. Generally, it also generates values around 0.27 with a bit of variation. I imagine if I ran this code enough times, I would generate a severe outlier.
+
+##Q2:
+
+From now on, we will assume R's psuedo-random number generator is a good approximation to truly random. As you shall see, this fact allows us to use simulations to calculate probabilities that would not be easy to calculate analytically. The "birthday problem" is a classic in probability theory: what is probability that at least two people share the same birthday in a group of n people? Commonly the problem is focused on the size of the group at which it becomes more likely than not to have a shared birthday. This problem is directly analogous to our duplicate number problem above. Ignore the effect of leap years and assume all years have 365 days.
+
+Q2a: Analytically calculate (i.e., no simulations; use first principles as in problem 1a) the probability of sharing for a group of size n = 23. Think carefully about the starting & stopping values in your product.
+
+```{r}
+
+#conceptually, this is 1-pr(no duplicates|23 birthdays)
+#thus, 1-(365/365*364/365*363/365...*(365-23)/365)
+#in r's syntax, this would be:
+
+prob <- 1-prod((365:343)/365)
+prob
+
+```
+
+Q2b: Now calculate this probability through simulations with R (i.e., analogous to what you did in problem 1c). Use a large number of replicates (≥1000) and do not set the random number seed. Report both your R code and estimated probability of birthday sharing. Reality check: it should be very close to your analytic answer above
+
+```{r}
+#noseed
+dupCount = 0
+nReplicates = 1000 # we have 1000 students
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+# for each simulation, draw 23 birthdays assuming a year has 365 days.
+randomNums = sample(x = 1:365, size = 23, replace = TRUE)
+# are any of these 23 birthdays duplicated?
+if (any(duplicated(randomNums))) {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#some values: 0.516, 0.49, 0.504, 0.536 etc, estimating the probability as 0.516 (averaging those four values)
+```
+
+Q2c: What biological assumptions are implicitly made by your calculations in parts a and b?
+
+This assumes that each birthday is a discrete value from any other birthday and that there is a hard cutoff between each day, along with each year contains 365 days.
+
+Q2d: Since the classic birthday problem can be directly calculated (i.e. part a), our use of simulations in part b was a bit artificial. However, a slight modification to the problem makes analytic calculation much more challenging while the simulation effort remains about the same: what if, instead of asking about identical birthdays, you were interested in nearby birthdays? Specifically, use R to calculate the probability of having 3 or more birthdays (out of 23 total individuals) within the span of seven days. Report both R code and result.
+
+```{r}
+dupCount = 0
+nReplicates = 1000 #do this 1000 times
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+
+randomBirthdays = sample(x = 1:365, size = 23, replace = TRUE)
+# are at least 3 of these 23 birthdays within a week of each other
+if (any(diff(sort(randomBirthdays), lag = 2) + 1 <= 7))
+ {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#some answers:  0.701, 0.695, 0.725, 0.711.
+
+```
+
+Q2d: Make a bar plot showing how this probability in part d changes as a function of the minimum number of nearby birthdays from 3 to 6 (i.e., x-axis bars: 3 or more; 4 or more; 5 or more, 6 or more). This will require corresponding changes to the lag argument from 2 to 3, then 4, then 5. One possibility would be to copy and edit all your code from part d for each value of the lag argument, but a more elegant solution would be to define a function that takes the minimum number of nearby birthdays as an argument and call that function four times. In the plotting code below, replace the 0s in the height vector below with your calculated value.
+
+```{r}
+
+#create a function to calculate our overlapping birthdays:
+calculatebirthdays <- function(overlappingbirthday){
+  dupCount=0
+  nReplicates = 1000 #I am chosing to include nReps within the function itself
+  for (i in 1:nReplicates) {
+
+randomBirthdays = sample(x = 1:365, size = 23, replace = TRUE)
+if (any(diff(sort(randomBirthdays), lag = overlappingbirthday-1) + 1 <= 7)) #here is where the variable is introduced, where the diff() calculation is increasingly lagged as overlapping birthdays increases. 
+ {
+dupCount = dupCount + 1
+}
+}
+return(dupCount/nReplicates)
+}
+
+#this is the way Molly would do it, with sapply on the birthday lag vector
+birthdaylagvector <- c(3:6)
+birthdaylagvector
+birthdaylagvector_calculation <- sapply(birthdaylagvector, calculatebirthdays) #the actual application of the function
+birthdaylagvector_calculation
+```
+
+Q2e: Make a bar plot showing how this probability in part d changes as a function of the minimum number of nearby birthdays from 3 to 6 (i.e., x-axis bars: 3 or more; 4 or more; 5 or more, 6 or more)
+
+```{r}
+
+#Molly prefers to turn this into a dataframe and use ggplot
+birthdaydf <- as.data.frame(birthdaylagvector_calculation)
+birthdaydf$labels <- c("3 or more", "4 or more", "5 or more", "6 or more")
+
+library(tidyverse)
+
+ggplot(birthdaydf, aes(x=labels, y=birthdaylagvector_calculation))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  coord_cartesian(y=c(0,1))+
+  xlab("Minimum # of close bdays")+
+  ylab("Probability")
+
+```
+
+Q2f: BONUS Calculate the chance that during the 15 weeks of the semester, there is a "birthday week" in which 4 or more of the students in a 40-person class have a birthday?
+
+```{r}
+
+#I am not sure this is right but I will give it a shot anyway. Analytically, this is:
+
+#Pr(>4 students share birthwweek | 40 students) or
+#1 - Pr(<3 students share birthweek | 40 students), ie:
+#1 - Pr(3 students share birthweek|40 students) + Pr(2 students share birthweek|40 students)
+
+dupCount = 0
+nReplicates = 1000 #do this 1000 times
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+
+randomBirthdays = sample(x = 1:365, size = 40, replace = TRUE)
+# are at least 3 of these 23 birthdays within a week of each other
+if (any(diff(sort(randomBirthdays), lag = 2) + 1 <= 7) | any(diff(sort(randomBirthdays), lag = 1) + 1 <= 7)) #introducing an "or" modifier in this statement to test the case above. Not sure if I'm forgetting anything
+ {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+
+#we'll run it 4 times and average those, and then do 1-answer:
+#ok something is wrong, as it's just throwing out 1. Well, also, I can't figure out how to make sure to guarantee the birthdays are within the semester. Anyway, incomplete answer sadly. 
+
+
+```
+
+## Q3:
+
+Q3a: You are trying to knock in a gene in your favorite model organism, but a postdoc in your lab warns youthat the success rate of the knock in protocol is 50%. Not one to be easily dissuaded, you bear down and decide to repeat the protocol multiple times until you get a success. In this scenario, the number of failed attempts required before a success (in probability language, the "waiting time") is a discrete random variable following a geometric distribution with parameter λ = 0.5. The probability mass function for a geometric distribution is: p(x) = λ(1−λ)/^x.
+
+```{r}
+
+x <- dgeom(x=0:10, prob=0.5)
+geometricdf <- as.data.frame(x)
+geometricdf$y <- seq_along(geometricdf$x)
+
+ggplot(geometricdf, aes(x=as.factor(y), y=x))+
+  geom_bar(stat="identity", position="dodge")+
+  coord_cartesian(y=c(0,1))+
+  theme_classic()+
+  xlab("Number")+
+  ylab("Probability")
+
+#note: ggplot is not plotting the last two values because they are so small but they do exist.
+
+```
+
+Q3b: How many tries (failures) do you expect this to take before you are successful? In other words,what is the mean of this distribution?
+
+```{r}
+x = 0:10
+sum(x * dgeom(x, prob = 0.5))
+
+```
+
+
+A: we expect 0.99 (or 1) failure before we are successful. This makes sense, as it is a 50/50 chance of succeeding.
+
+Q3c: Generate 1000 geometric random numbers (i.e., use rgeom) and plot the number of times each value occurs (out of the 1000)
+
+```{r}
+
+randomvector <- rgeom(1000, prob=0.5)
+plot(x = table(randomvector), xlab = "Value", ylab = "Probability")
+
+mean(randomvector)
+
+
+```
+
+## Q4
+
+Q4a: the exponential distribution (in R, the "exp" suffix) is the continuous analog of the geometric distribution (in R, the "geom" suffix), which is discrete. Consider a geometric random variable X with parameter prob=0.5 and an exponential random variable Y with parameter rate=0.5. As with the previous question, you can directly use R commands that start with "d" and "p" if needed.
+
+```{r}
+
+#a: Pr(X=5)
+
+pgeom(q=5, prob=0.5)
+
+#b: Pr(Y=5)
+
+#this is 0, but do it analytically anyway
+pexp(q=5, rate=0.5) - pexp(q=5, rate=0.5)
+
+#c: Pr(5 < X ≤ 6)
+
+pgeom(q=6, prob=0.5) - pgeom(q=5, prob=0.5)
+
+#d: Pr(5 < Y ≤ 6).
+
+pexp(q=6, rate=0.5) - pexp(q=5, rate=0.5)
+
+
+
+
+```

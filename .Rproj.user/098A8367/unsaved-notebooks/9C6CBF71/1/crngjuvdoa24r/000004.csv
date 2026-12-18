@@ -1,0 +1,5 @@
+"0","manyrun50 <- replicate(1000, mean(rgeom(50, 0.1)))
+hist(manyrun50, xlab=""Geometric Sample Mean"", ylab=""Count"")
+qqnorm(manyrun50)
+"
+"0","qqline(manyrun50)"

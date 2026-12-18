@@ -1,0 +1,4 @@
+"0","plot(density(control$post - control$pre), ""Sample Difference"", ""Density"", main="""")
+plot(density(drugA$post - drugA$pre), ""Sample Difference"", ""Density"",main="""")
+"
+"0","plot(density(drugB$post - drugB$pre), ""Sample Difference"", ""Density"",main="""")"

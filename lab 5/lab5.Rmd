@@ -1,0 +1,311 @@
+---
+title: "Lab 5"
+author: "Molly Westbrook"
+date: "2023-02-23"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+```
+## Q1
+
+```{r}
+Nsmall = read.table("http://life.umd.edu/biology/plfj/biostatlab/lab05_small.txt")$V1
+```
+
+1a:
+
+```{r}
+calcLlik = function(lambda, N) {
+  sum(log(dpois(N, lambda)))
+}
+```
+
+1b. 
+
+```{r}
+lambdaVals = seq(5, 25, 0.2)
+llik = rep(x = 0, times = length(lambdaVals))
+for (i in 1:length(lambdaVals)) {
+llik[i] = calcLlik(lambda = lambdaVals[i], N = Nsmall)
+}
+
+likelihooddf <- cbind(lambdaVals, llik)
+likelihooddf <- as.data.frame(likelihooddf)
+
+ggplot(likelihooddf, aes(x=lambdaVals, y=llik))+
+  geom_line(linewidth=1)+
+  theme_classic()+
+  theme(text=element_text(size=20))+
+  ylim(c(max(llik)-10, max(llik)))+
+  xlab("Lambda Values")+
+  ylab("Likelihood")
+```
+
+1c.
+
+```{r}
+MLE <- likelihooddf[which.max(likelihooddf$llik),]
+MLE
+```
+The MLE is lambda=13.4
+
+1d. According to wikipedia, the Variance for a Poisson distribution is lambda, so therefore the Variance would be 13.4
+
+```{r}
+#check
+var <- var(Nsmall)
+var
+```
+Well, that is extremely off, likely due to the fact that our sample is so tiny.
+
+1e. 
+
+```{r}
+Nbig = read.table("http://life.umd.edu/biology/plfj/biostatlab/lab05_big.txt")$V1
+
+lambdaVals = seq(5, 25, 0.2)
+llik = rep(x = 0, times = length(lambdaVals))
+for (i in 1:length(lambdaVals)) {
+llik[i] = calcLlik(lambda = lambdaVals[i], N = Nbig)
+}
+
+likelihooddf_big <- cbind(lambdaVals, llik)
+likelihooddf_big <- as.data.frame(likelihooddf_big)
+
+ggplot(likelihooddf_big, aes(x=lambdaVals, y=llik))+
+  geom_line(size=1)+
+  theme_classic()+
+  theme(text=element_text(size=20))+
+  ylim(c(max(llik)-10, max(llik)))+
+  xlab("Lambda Values")+
+  ylab("Likelihood")
+```
+
+```{r}
+#And let's check the variance here:
+
+var_big <- var(Nbig)
+var_big
+
+```
+As suspected, much closer to the actual variance. 
+
+1e. 
+
+```{r}
+
+MLE_big <- likelihooddf_big[which.max(likelihooddf_big$llik),]
+MLE_big
+
+```
+
+Here MLE is 14.8
+
+## Q2
+
+2a. Prior distribution is the Pr(theta), which is our dgamma:
+
+```{r}
+prior <- dgamma(x=seq(5,25,0.2), shape=1, scale=1)
+
+#fine, I'll use plot
+
+plot(y=prior, x=seq(5, 25, 0.2), xlab = "Lambda", ylab="Prior Probability")
+
+```
+
+2b. 
+
+```{r}
+
+posterior <- dgamma(x=seq(5, 25, 0.2), shape=(1+sum(Nsmall)), scale=1/(length(Nsmall)+1))
+
+plot(y=posterior, x=seq(5, 25, 0.2), xlab="Lambda", ylab="Posterior Distribution")
+
+```
+2c.
+
+```{r}
+MAP <- lambdaVals[which.max(posterior)]
+MAP
+```
+2d. Do the whole thing again for NBig.
+
+```{r}
+#I am recycling the code from above:
+
+posterior <- dgamma(x=seq(5, 25, 0.2), shape=(1+sum(Nbig)), scale=1/(length(Nbig)+1))
+
+plot(y=posterior, x=seq(5, 25, 0.2), xlab="Lambda", ylab="Posterior Distribution")
+
+MAP <- lambdaVals[which.max(posterior)]
+MAP
+
+var <- var(Nbig)
+var
+```
+## Q3
+
+3a. 
+
+```{r}
+#the likelihood function is the probability X given theta
+
+likSingle = function(parameters, x) {
+  dist1 <- dnorm(x, mean=parameters["mu1"], sd=parameters["sd1"])
+  dist2 <- dnorm(x, mean=parameters["mu2"], sd=parameters["sd2"])
+  lik <- (dist1*parameters["p1"])+(dist2*(1-parameters["p1"]))
+return(lik)
+}
+```
+
+3b. 
+
+```{r}
+llikAll = function(parameters, x) {
+  if (parameters["p1"] < 0 || parameters["p1"] > 1 || parameters["sd1"] < 0 ||
+      parameters["sd2"] < 0) {
+    return(-Inf)
+    } else {
+      llik = sum(log(likSingle(parameters, x)))
+      }
+return(llik)
+    }
+```
+
+3c. 
+
+```{r}
+cichlids = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/cichlids.txt",
+sep = "\t", quote = "", header = TRUE)
+parameterInitialVals1 = c(mu1 = 0, sd1 = 2, mu2 = 18, sd2 = 2, p1 = 0.8)
+maximum = optim(par = parameterInitialVals1, fn = llikAll, x = cichlids$SWS1,
+control = list(fnscale = -1))
+MLE = maximum$par
+MLE
+```
+3d. 
+
+```{r}
+parameterInitialVals2 = c(mu1 = 18, sd1 = 2, mu2 = 0, sd2 = 2, p1 = 0.2)
+maximum = optim(par = parameterInitialVals2, fn = llikAll, x = cichlids$SWS1,
+control = list(fnscale = -1))
+MLE2 = maximum$par
+MLE2
+
+```
+
+3e. 
+
+```{r}
+
+#this is using the initial parameters from 3c
+
+#code from lab 3 with an extra geom_line for the MLE distribution
+ggplot(cichlids, aes(x=SWS1))+
+  geom_histogram(bins=50, mapping=aes(y=after_stat(density)))+  
+  geom_rug(sides="b")+
+  geom_line(mapping=aes(y=likSingle(MLE, cichlids$SWS1), x=SWS1),
+            color="blue", size=2)+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression Count")+
+  theme(text = element_text(size = 20))
+```
+
+3f. The probabilities of each of these is just each corresponding normal distribution together, so therefore:
+
+```{r}
+#Pr(x|mu1, sd1)p1 =
+prob1 <- dnorm(x=1, mean=0, sd=2)*0.8
+prob2 <- dnorm(x=1, mean=18, sd=2)*0.2
+
+ggplot(cichlids, aes(x=SWS1))+
+  geom_histogram(bins=50, mapping=aes(y=after_stat(density)))+
+  geom_rug(sides="b")+
+  geom_line(mapping=aes(x=SWS1, y=(dnorm(x=cichlids$SWS1, mean=0.8272586, sd=0.5952811)*0.5203140)),
+            color="blue", linewidth=1)+
+  geom_line(mapping=aes(x=SWS1, y=(dnorm(x=cichlids$SWS1, mean=13.2593824, sd=6.5863533)*0.4796116)),
+            color="red", linewidth=1)+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression Count")+
+  theme(text = element_text(size = 20))
+
+# ggplot(cichlids, aes(x=SWS1))+
+#   geom_histogram(bins=50, mapping=aes(y=after_stat(density)))+
+#   geom_rug(sides="b")+
+#   geom_line(mapping=aes(y=likSingle(parameterInitialVals1, cichlids$SWS1), x=SWS1),
+#             color="blue", size=2)+
+#   geom_line(mapping=aes(y=likSingle(parameterInitialVals2, cichlids$SWS1), x=SWS1),
+#             color="red", size=2)+
+#   theme_classic()+
+#   xlab("SWS1")+
+#   ylab("Gene Expression Count")+
+#   theme(text = element_text(size = 20))
+
+```
+
+3g. 
+
+```{r}
+
+calcLikhigh <- function(parameters, x){
+  (dnorm(x=x, mean=parameters["mu1"],
+         sd=parameters["sd1"])*parameters["p1"])/likSingle(parameters, x)
+}
+
+
+calcLiklow <- function(parameters, x){
+  (dnorm(x=x, mean=parameters["mu2"],
+         sd=parameters["sd2"])*(1-parameters["p1"]))/likSingle(parameters, x)
+}
+
+#use the optimized parameter values!
+
+parameterVals = c(mu1 = 0.827, sd1 = 0.595, mu2 = 13.259, sd2 = 6.586, p1 = 0.520)
+
+likelihoodvectorhigh <- calcLikhigh(parameterVals, cichlids$SWS1)
+likelihoodvectorlow <- calcLiklow(parameterVals, cichlids$SWS1)
+```
+
+3h.
+
+```{r}
+
+#okay so after graphing this, I can see that this is 
+#the probability for falling in the "high" distribution
+
+likelihoodframe_high <- cbind(cichlids$SWS1, likelihoodvectorhigh)
+likelihoodframe_high <- as.data.frame(likelihoodframe_high)
+names(likelihoodframe_high) <- c("SWS1", "Likelihood")
+
+ggplot(likelihoodframe_high, aes(x=SWS1, y=Likelihood))+
+  geom_line(linewidth=1)+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Likelihood of Falling in High Distribution")+
+  theme(text = element_text(size = 15))
+
+#bonus, for the low:
+
+likelihoodframe_low <- cbind(cichlids$SWS1, likelihoodvectorlow)
+likelihoodframe_low <- as.data.frame(likelihoodframe_low)
+names(likelihoodframe_low) <- c("SWS1", "Likelihood")
+
+ggplot(likelihoodframe_low, aes(x=SWS1, y=Likelihood))+
+  geom_line(linewidth=1)+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Likelihood of Falling in Low Distribution")+
+  theme(text = element_text(size = 15))
+```
+

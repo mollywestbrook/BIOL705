@@ -1,0 +1,12 @@
+"0","set.seed(638109)
+seq = round(seq(from=10, to=200, length.out=10))
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(seq[i], 0.3, seq[i], 0.5)
+}
+
+plot(seq, h0, xlab=""Sample Size"", ylab=""Power"")
+```
+"
+"2","Error: attempt to use zero-length variable name
+"

@@ -1,0 +1,17 @@
+"0","posterior <- dgamma(x=seq(5, 25, 0.2), shape=(1+sum(Nbig)), scale=1/(length(Nbig)+1))
+
+plot(y=posterior, x=seq(5, 25, 0.2), xlab=""Lambda"", ylab=""Posterior Distribution"")
+
+MAP <- lambdaVals[which.max(posterior)]
+MAP
+"
+"1","[1]"
+"1"," 14.4"
+"1","
+"
+"0","var <- var(Nbig)"
+"0","var"
+"1","[1]"
+"1"," 13.73714"
+"1","
+"

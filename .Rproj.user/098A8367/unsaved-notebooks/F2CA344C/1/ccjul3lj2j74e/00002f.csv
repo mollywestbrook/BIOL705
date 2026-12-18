@@ -1,0 +1,4 @@
+"0","pval_test1 = sum(thetadistribution_test1 > (mean(control$pre) -"
+"0","       mean(drugA$pre)))/length(thetadistribution_test1)"
+"0",""
+"0","plot(density(thetadistribution_test2), ""Mean Difference"", ""Density"", main="""")"

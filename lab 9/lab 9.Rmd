@@ -1,0 +1,234 @@
+---
+title: "Lab 9"
+author: "Molly Westbrook"
+date: "2023-04-06"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, tidy = "styler")
+```
+
+```{r}
+library(tidyverse)
+```
+
+## Q1
+
+```{r}
+load(file =
+url("http://life.umd.edu/biology/plfj/biostatlab/CRISPRData_BootstrapLab_JLW040218.RData"),
+verbose=TRUE)
+
+spacersNocas = crispr_df$NumberOfSpacers[crispr_df$Cas1AndCas2Present == 0]
+spacersCas = crispr_df$NumberOfSpacers[crispr_df$Cas1AndCas2Present == 1]
+
+```
+
+1a. Distribution plots:
+
+```{r}
+#I will use the kernel density plot:
+
+plot2dens = function(a, b, xlab, ylab) {
+bandwidth = bw.nrd0(c(a, b))
+densA = density(a, bw = bandwidth)
+densB = density(b, bw = bandwidth)
+x_lim = quantile(c(a, b), probs = c(0.01,
+0.99))
+y_lim = range(c(densA$y, densB$y))
+plot(x = densA$x, y = densA$y, type = "l",
+xlim = x_lim, ylim = y_lim, col = "blue",
+xlab = xlab, ylab = ylab)
+lines(x = densB$x, y = densB$y, col = "red",
+lty = 2)
+}
+
+plot2dens(spacersCas, spacersNocas, "Number of Spacers", "Count")
+```
+
+1b. The distributions are  similar, the No Cas bacteria just have a slightly higher peak closer to zero. at least to my eyes with this chart (the x axis does go up to 80, so minute changes may be hard to see). This makes sense from the intro, as spacers can vary heavily in length, and bacteria that have no cas genes can still carry arrays, they just can't 'remember' new sequences nor use them for viral destruction. There may be more variability in this dataset than these distributions show, as there are species subgroups within this dataset. I am also assuming each observation is independant, but I don't actually know that. 
+
+1c. A two-sample test. Seeing as bacteria can carry spacers with a large number of base pairs, the mean could theoretically be either higher or lower than the mean of the null hypothesis distribution.
+
+1d. 
+
+```{r}
+#the data do not look normally distributed to my eyes as is, 
+#but here are the quantile-quantile plots to double check:
+
+#Cas present:
+qqnorm(spacersCas)
+qqline(spacersCas)
+
+#No Cas
+qqnorm(spacersNocas)
+qqline(spacersNocas)
+
+#so these look pretty not normal. Let's try a transformation:
+
+logspacersCas <- log(spacersCas)
+logspacersNoCas <- log(spacersNocas)
+
+#and the qq plots for the log transformed data:
+qqnorm(logspacersCas)
+qqline(logspacersCas)
+
+qqnorm(logspacersNoCas)
+qqline(logspacersNoCas)
+
+#these are better, but still not really normal. 
+#So let's do a t-test, but obviously we'll try a nonparametric approach next. 
+
+t.test(logspacersCas, logspacersNoCas)
+```
+A: The p-value of the t-test is extremely small, so therefore the conclusion would be to reject the null hypothesis that these means are the same, however. I am skeptical that the log-tramsformed data is actually normal, so I would not trust this result.
+
+1e. The Cas bootstrap:
+```{r}
+#SET SEED this time:
+set.seed(8889)
+
+#bootstrapping the dataset with cas:
+spacerCas_xstar <- sample(spacersCas, size=length(spacersCas), replace=TRUE)
+
+#plot the kernel with the spacerCas and the new spacerCas_xstar:
+plot2dens(spacersCas, spacerCas_xstar, "Number of Spacers", "Count")
+
+#now, we repeat the above process 1000 times:
+spacerCas_bootstrapmeans <- replicate(1000, 
+                                      mean(sample(spacersCas, 
+                                      size=length(spacersCas), replace=TRUE)))
+plot(density(spacerCas_bootstrapmeans), "Means of Bootstrap", "Density", main="")
+quantile(spacerCas_bootstrapmeans, probs = c(0.025, 0.975))
+```
+
+1f. No Cas bootstrap:
+```{r}
+#and the no spacers:
+set.seed(78899)
+
+spacerNoCas_bootstrapmeans <- replicate(1000, 
+                                        mean(sample(spacersNocas, 
+                                        size=length(spacersNocas), replace=TRUE)))
+quantile(spacerNoCas_bootstrapmeans, probs = c(0.025, 0.975))
+```
+
+So, the quantiles for cas are [15.89, 16.14] and the quantiles for no cas are [12.08, 12.4]. These are not overlapping, indicating that according to our bootstrap test, these distributions are different and reinforces our pvalue from 1e.  
+
+## Q2
+
+```{r}
+#filtering our species of interest:
+cdebilis_df=crispr_df[crispr_df$Species == "Caldibacillus debilis",]
+
+cdebilis_df_nocas = cdebilis_df$NumberOfSpacers[cdebilis_df$Cas1AndCas2Present == 0]
+cdebilis_df_cas = cdebilis_df$NumberOfSpacers[cdebilis_df$Cas1AndCas2Present == 1]
+```
+
+2a. Repeat 1f but with our C. debilis data:
+```{r}
+set.seed(2190)
+
+#cdebilis cas
+bootstrapmeans_cdebilis_df_cas <- replicate(1000, 
+                                  mean(sample(cdebilis_df_cas, 
+                                  size=length(cdebilis_df_cas), replace=TRUE)))
+quantile(bootstrapmeans_cdebilis_df_cas, probs = c(0.025, 0.975))
+
+#no cas
+bootstrapmeans_cdebilis_df_nocas <- replicate(1000, 
+                                    mean(sample(cdebilis_df_nocas,
+                                    size=length(cdebilis_df_nocas), replace=TRUE)))
+quantile(bootstrapmeans_cdebilis_df_nocas, probs = c(0.025, 0.975))
+
+
+```
+
+These confidence levels are  different but they do have an overlap to them. 
+
+2b. Plotting the distributions:
+```{r}
+plot2dens(bootstrapmeans_cdebilis_df_cas, 
+          bootstrapmeans_cdebilis_df_nocas, "Number of Spacers", "Count")
+abline(v=quantile(bootstrapmeans_cdebilis_df_cas, probs = c(0.025, 0.975)), col="blue")
+abline(v=quantile(bootstrapmeans_cdebilis_df_nocas, probs = c(0.025, 0.975)), col="red")
+```
+
+These look like pretty different distributions. I would probably want to follow this up with a test tailored to small datasets, probably, or something more robust at this size.
+
+## Q3
+
+```{r}
+load(url("http://life.umd.edu/biology/plfj/biostatlab/simCRISPRdata.RData"),
+verbose = TRUE)
+```
+3a. 
+```{r}
+simsum_cas <- sim_df %>%
+  filter(Cas1AndCas2Present == 1) %>%
+  group_by(Species) %>%
+  summarize(speciesmeans = mean(NumberOfSpacers, na.rm=TRUE))
+
+simsum_nocas <- sim_df %>%
+  filter(Cas1AndCas2Present == 0) %>%
+  group_by(Species) %>%
+  summarize(speciesmeans = mean(NumberOfSpacers, na.rm=TRUE))
+
+meandifference <- simsum_cas$speciesmeans - simsum_nocas$speciesmeans
+plot(density(meandifference), "Mean Difference", "Density", main="")
+#so we're pretty much centered on 2, not 0.
+```
+
+3b. We need a p-value
+```{r}
+#classic thing to ask for, reviewer 2. Well, if you insist *rolls eyes*
+#right, so the null distribution for a sign test 
+#is the binomial distribition with p=1/2 and n=#obs. - ties
+
+#calculate n:
+n <- sum(meandifference == 0)
+n
+#no zeros, so n=#obs. 
+
+#calculate s:
+s <- sum(meandifference > 0)
+s
+
+#and our distribution:
+pval <- 2*min(pbinom(q=85, prob=0.5, size=length(meandifference)), 
+              (1-pbinom(84, prob=0.5, size=length(meandifference))))
+pval
+
+#Okay reviewer 2! The pval is extremely tiny, 
+#reinforcing the fact that the mean difference is not centered on 0
+```
+3c.
+```{r}
+simsum_overall <- sim_df%>%
+  group_by(Cas1AndCas2Present) %>%
+  summarize(means = mean(NumberOfSpacers, na.rm=TRUE))
+simsum_overall
+
+set.seed(321321)
+
+#confidence interval for cas:
+sims_cas <- sim_df %>%
+  filter(Cas1AndCas2Present == 1)
+bootstrapmeans_sims_cas <- replicate(1000, 
+                           mean(sample(sims_cas$NumberOfSpacers,
+                           size=length(sims_cas$NumberOfSpacers), replace=TRUE)))
+quantile(bootstrapmeans_sims_cas, probs = c(0.025, 0.975))
+
+#condfidence interval for nocas:
+sims_nocas <- sim_df %>%
+  filter(Cas1AndCas2Present == 0)
+bootstrapmeans_sims_nocas <- replicate(1000, 
+                            mean(sample(sims_nocas$NumberOfSpacers,
+                            size=length(sims_nocas$NumberOfSpacers), replace=TRUE)))
+quantile(bootstrapmeans_sims_nocas, probs = c(0.025, 0.975))
+
+```
+These confidence intervals do not overlap when we group species together. This is kind of interesting. According to the intro, carrying the cas gene within this dataset correlates to having more spacers. On a species by species level, the bacteria carrying the cas have a higher number of spacers on average (as our dataset is skewing positive). The overall difference indicates that carrying cas have a *smaller* number of spacers on average. However, importantly, spacer number also varies by species, so there may be a species that has 8 spacers with cas and 4 spacers with no cas, and then a different species that has 27 spacers with cas and 26 spacers with no cas. without examining the dataset on a species by species basis, something like that could skew results when grouped all together. 

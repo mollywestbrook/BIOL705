@@ -1,0 +1,15 @@
+"0","
+parameterInitialVals = c(lambda1 = 1, mu2 = 18, sd2 = 2, p1 = 0.8)
+mle_exp <- c()
+
+for (i in 1:nrow(cichlids)) {
+  o=optim(par=parameterInitialVals, fn=llikAllEN, x=cichlids$SWS1[-i], control=list(fnscale=-1))
+  mle_exp[i] <- likSingleEN(o$par, cichlids$SWS1[i])
+}
+CV_exp <- mean(mle_exp)
+CV_exp
+"
+"1","[1]"
+"1"," 0.1595655"
+"1","
+"

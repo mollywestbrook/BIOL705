@@ -1,0 +1,15 @@
+"0","sevenvseleven <- ggplot(yfv, aes(x=CD8.7, y=CD8.11))+
+  geom_point(size=2)+
+  theme_classic()+
+  theme(text=element_text(size=20))
+sevenvseleven
+
+elevenvsfourteen <- ggplot(yfv, aes(x=CD8.11, y=CD8.14))+
+  geom_point(size=2)+
+  theme_classic()+
+  theme(text=element_text(size=20))
+elevenvsfourteen
+"
+"0","```"
+"2","Error: attempt to use zero-length variable name
+"

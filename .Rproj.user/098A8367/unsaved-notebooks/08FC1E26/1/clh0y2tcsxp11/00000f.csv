@@ -1,0 +1,18 @@
+"0","set.seed(seed = 1) # set the random number generator 'seed' for reproducibility
+dupCount = 0
+nReplicates = 40 # we have 40 students
+# for loop repeats for each student (n times)
+for (i in 1:nReplicates) {
+# for each student, draw 4 random integers from 1 to 20
+randomNums = sample(x = 1:20, size = 4, replace = TRUE)
+# are any of these 4 duplicated?
+if (any(duplicated(randomNums))) {
+dupCount = dupCount + 1 #if yes, then increase the dup count
+}
+}
+dupCount/nReplicates
+"
+"1","[1]"
+"1"," 0.325"
+"1","
+"

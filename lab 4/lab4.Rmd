@@ -1,0 +1,306 @@
+---
+title: "Lab 4"
+author: "Molly Westbrook"
+date: "2023-02-16"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+
+seqData = read.table(
+file = 'http://life.umd.edu/biology/plfj/biostatlab/ancestralfreqdf.txt',
+sep = "\t", quote = "", header = TRUE)
+
+```
+
+## Q1
+
+1a. Using these observed data, convert them into (estimated) marginal probabilities by dividing by the
+total number of observed sites and plot this distribution. Either use a bar plot or a scatterplot with
+lines (in base R, plot with argument type=’l’; in ggplot use geom_line() ). Use a log-scaled
+y-axis (in base R, argument log=’y’; in ggplot scale_y_log10() )
+
+```{r}
+
+seqData$Probabilities <- seqData$numSites/sum(seqData$numSites)
+
+ggplot(seqData, aes(x=ancestral, y=Probabilities))+
+  geom_point(size=5)+
+  geom_path()+
+  #geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  scale_y_log10()+
+  theme(text = element_text(size = 20))+
+  xlab("Number of Anestral Alleles")+
+  ylab("Probability")
+
+```
+1b. This makes sense as when there are two alleles, there are 3 possibilities of combinations: AA, AD and DD. However, because sequencing machines are imperfect, there will be situations where you will draw a D when you draw an A and vice versa. These situations are less likely, however, resulting in the sharp decline from the outer two peaks. It's more likely for heterozygous situations that the mistakes will be a slightly wider distribution, leading to the hump in the middle.
+
+1c. 
+```{r}
+estJoint = read.table(
+file = 'http://life.umd.edu/biology/plfj/biostatlab/ancestralfreqjointdf.txt',
+sep = "\t", quote = "", header = TRUE)
+
+estJoint$marginal_X <- rowSums(estJoint[,3:5])
+
+ggplot(estJoint, aes(x=ancestral, y=marginal_X))+
+  geom_point(size=5)+
+  geom_path()+
+  geom_path(seqData, mapping=aes(x=ancestral, y=Probabilities), color="red")+
+  #geom_line()+
+  #geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  scale_y_log10()+
+  theme(text = element_text(size = 20))+
+  xlab("Number of Ancestral Alleles")+
+  ylab("Probability")
+```
+1d.
+```{r}
+
+#probability of AA:
+
+AA <- sum(estJoint$AA)
+AD <- sum(estJoint$AD)
+DD <- sum(estJoint$DD)
+
+AA
+AD
+DD
+
+#check
+AA+AD+DD
+
+```
+1e. 
+```{r}
+#probability of 29A being AA:
+AAP <- estJoint[30,5]/estJoint[30,6]
+
+#probability of 29A being AD:
+ADP <- estJoint[30,4]/estJoint[30,6]
+
+ADD <- estJoint[30,3]/estJoint[30,6]
+
+ADD
+AAP
+ADP
+AAP+ADP+ADD
+
+```
+The probability of 29A is more likely to be AD.
+
+## Q2
+
+2a:
+
+```{r}
+
+samplingdistribution1 <- dbinom(0:10, 10, 0.1)
+samplingdistribution1 <- as.data.frame(samplingdistribution1)
+#samplingdistribution1$ID <- row_number(samplingdistribution1) #why isn't this working?
+samplingdistribution1 <- samplingdistribution1 %>%
+  mutate(ID = row_number()-1)
+
+#check
+sum(samplingdistribution1$samplingdistribution1)
+
+ggplot(samplingdistribution1, aes(y=samplingdistribution1, x=ID))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  theme(text = element_text(size = 20))+
+  xlab("Number of Samples That Are Species A")+
+  ylab("Probability")
+
+```
+2b. 
+```{r}
+set.seed(98409)
+samplingdistribution_spa <- rbinom(1000, 10, 0.2)
+samplingdistribution_spb <- rbinom(1000, 10, 0.1)
+
+samplingdistributiondf1 <- cbind(samplingdistribution_spa, samplingdistribution_spb)
+samplingdistributiondf1 <- as.data.frame(samplingdistributiondf1)
+names(samplingdistributiondf1) <- c("A", "B")
+samplingdistributiondf1$difference <- samplingdistributiondf1$A - samplingdistributiondf1$B
+
+ggplot(samplingdistributiondf1, aes(x=difference))+
+  geom_histogram()+
+  theme_classic()+
+  theme(text = element_text(size = 20))+
+  xlab("Difference Between Sp A vs Sp B")+
+  ylab("Count")
+
+```
+2c. 
+```{r}
+sum(samplingdistributiondf1$A<samplingdistributiondf1$B)/length(samplingdistributiondf1$A)
+```
+2d. 
+```{r}
+set.seed(78958)
+A <- rbinom(1000, 100, 0.2)
+B <- rbinom(1000, 100, 0.1)
+sum(A<B)/length(A)
+
+```
+2e. 
+
+```{r}
+
+set.seed(432432)
+A <- rbinom(1000, 10, 0.3)
+B <- rbinom(1000, 10, 0.1)
+sum(A<B)/length(A)
+
+```
+2f.
+
+```{r}
+set.seed(34132442)
+A <- rbinom(1000, 10, 0.4)
+B <- rbinom(1000, 10, 0.1)
+sum(A<B)/length(A)
+
+```
+
+2g.
+
+```{r}
+
+#this is not very elegant unfortunately 
+set.seed(974819782)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.2)
+prob1 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.3)
+prob2 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.4)
+prob3 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.5)
+prob4 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.6)
+prob5 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.7)
+prob6 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.8)
+prob7 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 0.9)
+prob8 <- sum(A<B)/length(A)
+B <- rbinom(1000, 10, 0.1)
+A <- rbinom(1000, 10, 1)
+prob9 <- sum(A<B)/length(A)
+
+dbinom(1000, 10, c(0.2:1))
+
+probabilities <- rbind(prob1, prob2, prob3, prob4, prob5, prob6, prob7, prob8, prob9)
+probabilitydf <- as.data.frame(probabilities)
+names(probabilitydf) <- "probabilities"
+probabilitydf$ID <- c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1)
+
+ggplot(probabilitydf, aes(x=as.factor(ID), y=probabilities))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  theme(text = element_text(size = 20))+
+  xlab("Sampling Distribution of Species A")+
+  ylab("Likelihood of Error")
+```
+
+
+2h. The first is that increasing your sample size significantly decreases your likelihood of error (in parts c and d, the probability of error goes from 0.183 to 0.023). The second is that as the frequency of the species increases, the probability of error goes down (if species A is found at a frequency of 0.9 and species b at 0.1, the chances of error is basically 0).
+
+## Q3. 
+
+3a. 
+
+```{r}
+#our 10000 random trials:
+set.seed(8545053)
+set.seed(88034)
+distribution3 <- replicate(10000, {mean(rgeom(20, 0.9))})
+distribution3 <- as.data.frame(distribution3)
+
+ggplot(distribution3, aes(x=distribution3))+
+  geom_histogram()+
+  theme_classic()+  
+  theme(text = element_text(size = 20))+
+  geom_vline(xintercept=(1-0.9)/0.9, color="red", linewidth=1.5)+
+  xlab("Mean of Trial")+
+  ylab("Count")
+
+#wikipedia has two means listed for some reason? 1/lamba and 1-lambda/lambda
+#1-lambda/lmabda is close to the actual distribution mean so I assume this is the right answer?
+
+mean <- (1-0.9)/0.9
+mean
+
+mean(distribution3$distribution3)
+```
+3b. 
+
+```{r}
+SEM <- sqrt(sum((distribution3$distribution3-mean)^2)/length(distribution3$distribution3))
+SEM
+
+mean-(SEM*2)
+
+ggplot(distribution3, aes(x=distribution3))+
+  geom_histogram()+
+  theme_classic()+  
+  theme(text = element_text(size = 20))+
+  geom_vline(xintercept=mean, color="red", linewidth=2)+
+  geom_vline(xintercept=mean+(SEM*2), linewidth=0.025, color="red")+
+  geom_vline(xintercept=mean-(SEM*2), linewidth=0.025, color="red")+
+  xlab("Mean of Trial")+
+  ylab("Count")
+
+```
+3c. I see both lines, but theoretically if the x-axis cuts off at 0, I would not see the mean-error bar, as it is at -0.05 or so.
+
+3d. 
+```{r}
+singlerun <- rgeom(20, 0.9)
+singlerunmean <- mean(singlerun)
+sdev_singlerun <- (sqrt((sum(singlerun-mean))^2/length(singlerun)))/sqrt(length(singlerun))
+singlerunSEM <- sdev_singlerun/sqrt(length(singlerun))
+singlerun
+singlerunmean
+sdev_singlerun
+singlerunSEM
+
+```
+3e. 
+```{r}
+quantiles <- quantile(distribution3$distribution3, probs=c(0.025, 0.975))
+quantiles
+
+ggplot(distribution3, aes(x=distribution3))+
+  geom_histogram()+
+  theme_classic()+  
+  theme(text = element_text(size = 20))+
+  geom_vline(xintercept=mean, color="red", linewidth=2)+
+  geom_vline(xintercept=mean+(SEM*2), linewidth=0.025, color="red")+
+  geom_vline(xintercept=mean-(SEM*2), linewidth=0.025, color="red")+
+  geom_vline(xintercept=quantiles, linewidth=0.025, color="blue")+
+  xlab("Mean of Trial")+
+  ylab("Count")
+
+
+```
+

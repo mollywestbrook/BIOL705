@@ -1,0 +1,329 @@
+---
+title: "Lab 10"
+author: "Molly Westbrook"
+date: "2023-04-13"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, tidy = "styler")
+library(tidyverse)
+library(stats)
+```
+
+## Q1
+
+```{r}
+vep = read.table("http://life.umd.edu/biology/plfj/biostatlab/labwk11-ms.txt",
+header = TRUE)
+```
+
+1a: Need some boxplots of each pre-treatment group:
+
+```{r}
+
+ggplot(vep, aes(x=treatment, y=pre, group=treatment))+
+  geom_boxplot()+
+  theme_classic()+
+  xlab("Treatment")+
+  ylab("Pre-Test VEP")+
+  theme(text=element_text(size=20))
+
+```
+
+It looks like the control might have a slightly lower distribution, but it's got some high outliers. I'd say we're looking fine.
+
+1b. Formally compare: three pairwise t-tests between each group:
+
+```{r}
+#divide up the dataset:
+control <- vep %>%
+  filter(treatment == "Control")
+drugA <- vep %>%
+  filter(treatment == "DrugA")
+drugB <- vep %>%
+  filter(treatment == "DrugB")
+
+#control vs drug A
+
+t.test(control$pre, drugA$pre)
+
+#control vs drug B
+
+t.test(control$pre, drugB$pre)
+
+#drug A vs drug B
+
+t.test(drugA$pre, drugB$pre)
+```
+According to the t-tests, none of the pvalues are <0.05, so formally, they are not significantly different from each other.
+
+1c. Didn't test for normality -- try a permutation test.
+
+```{r}
+#DON'T FORGET TO SET SEED
+set.seed(21390)
+
+#Permutation 1: Control vs Drug A
+#step 1: calculte theta = mean(x) - mean(y)
+theta = mean(control$pre) - mean(drugA$pre)
+theta
+#there are 12 observations of control and 8 observations of drug A,
+#so we'll need to sample 12 samples and 8 samples from our combination:
+test1_sample1 <- sample(c(control$pre, drugA$pre), replace=F)
+xstar <- test1_sample1[1:12]
+ystar <- test1_sample1[13:20]
+thetastar <- mean(xstar) - mean(ystar)
+
+#in order to dot his 1000 times, I need to nest the above operations inside a function:
+permutation_test <- function(x, y) {
+  testsample = sample(c(x,y), replace=F)
+  xstar = testsample[1:length(x)]
+  ystar = testsample[length(x):length(y)]
+  thetastar = mean(xstar) - mean(ystar)
+  return(thetastar)
+}
+
+#and now the actual replications for each combination:
+thetadistribution_test1 <- replicate(1000, permutation_test(control$pre, drugA$pre))
+thetadistribution_test2 <- replicate(1000, permutation_test(control$pre, drugB$pre))
+thetadistribution_test3 <- replicate(1000, permutation_test(drugA$pre, drugB$pre))
+
+plot(density(thetadistribution_test1), "Mean Difference", "Density", main="")
+abline(v=(mean(control$pre) - mean(drugA$pre)), col="blue")
+pval_test1 = sum(thetadistribution_test1 > (mean(control$pre) -
+       mean(drugA$pre)))/length(thetadistribution_test1)
+
+plot(density(thetadistribution_test2), "Mean Difference", "Density", main="")
+abline(v=(mean(control$pre) - mean(drugB$pre)), col="red")
+pval_test2 = sum(thetadistribution_test1 > (mean(control$pre) -
+       mean(drugB$pre)))/length(thetadistribution_test2)
+
+plot(density(thetadistribution_test3), "Mean Difference", "Density", main="")
+abline(v=(mean(drugA$pre) - mean(drugB$pre)), col="green")
+pval_test3 = sum(thetadistribution_test3 > (mean(drugA$pre) -
+       mean(drugB$pre)))/length(thetadistribution_test3)
+
+pval_test1
+pval_test2
+pval_test3
+```
+
+According to our permutation test, The p-values are all above 0.05, therefore we can now say pretty confidently that these means are not significantly different from each other. On to the real statistics!
+
+1d. The difference in values between the pre and post test for each group:
+
+```{r}
+#treatment 1:
+plot(density(control$post - control$pre), "Sample Difference", "Density", main="")
+plot(density(drugA$post - drugA$pre), "Sample Difference", "Density",main="")
+plot(density(drugB$post - drugB$pre), "Sample Difference", "Density",main="")
+```
+
+1e. T-tests of each combination of treatment differences:
+```{r}
+#I'm just going to reorganize this to do this quickly:
+
+vep <- vep %>%
+  group_by(treatment) %>%
+  mutate(difference = post - pre)
+control <- vep %>%
+  filter(treatment == "Control")
+drugA <- vep %>%
+  filter(treatment == "DrugA")
+drugB <- vep %>%
+  filter(treatment == "DrugB")
+
+#control vs A:
+t.test(control$difference, drugA$difference)
+
+#control vs B:
+t.test(control$difference, drugB$difference)
+
+#A vs B
+t.test(drugA$difference, drugB$difference)
+```
+None of these differences are significantly different than each other. I would default to using a two sample t-test in this scenario because a) I don't know what the test system is so have no prior knowledge of what kind of results I may expect, and b) as far as I know we could still be in a situation where the means of each group could be larger or smaller than our most extreme tails, therefore a two sample test.
+
+1f. Do the above comparison with a permutation test:
+
+```{r}
+
+#setseed:
+
+set.seed(2035031)
+
+thetadistribution_test4 <- replicate(1000, 
+                           permutation_test(control$difference, drugA$difference))
+thetadistribution_test5 <- replicate(1000, 
+                           permutation_test(control$difference, drugB$difference))
+thetadistribution_test6 <- replicate(1000, 
+                           permutation_test(drugA$difference, drugB$difference))
+
+pval_test4 = sum(thetadistribution_test4 > (mean(control$difference) -
+       mean(drugA$difference)))/length(thetadistribution_test4)
+pval_test5 = sum(thetadistribution_test5 > (mean(control$difference) -
+       mean(drugB$difference)))/length(thetadistribution_test5)
+pval_test6 = sum(thetadistribution_test6 > (mean(drugA$difference) -
+       mean(drugB$difference)))/length(thetadistribution_test6)
+
+pval_test4
+pval_test5
+pval_test6
+```
+
+Aha, so interestingly the differences of the control and drug treatment A have a pval of 0.049. However, this is basically on top of our alpha, so I would be very hesitant to say this is a significant result especially with our t-test statistic being not singificant. 
+
+1g. There are a few resons this is advantageous. Firstly, your taking into account the state of your animals before the experiment begins, which for some experiments where the animal goes through a significant physiological change, having a baseline state of your animal is extremely important. It also gives you a sampling distribution to begin, giving you a sense of animal outliers. In this experiment, there were two outliers in the pre-measurements of our control group, which is now (probably) factoring heavily into the statistics at the end of the experiment. Finally, having pre and post test measurements allow you to conduct paired tests, which are more powerful than unpaired tests.
+
+## Q2
+
+```{r}
+trees = 
+  read.csv("http://life.umd.edu/biology/plfj/biostatlab/mntreeringdat.csv",
+header = TRUE)
+```
+
+1a. Simple scatterplot and model of the mean annual temperature and ring width:
+
+```{r}
+plot(x = trees$mat, y = trees$rw_mm, xlab = "Mean Annual Temperature (C)",
+ylab = "Ring width (mm)")
+
+model_1a = lm(formula = rw_mm ~ 1 + mat, data = trees)
+coef(model_1a)
+abline(a = coef(model_1a)["(Intercept)"], b = coef(model_1a)["mat"])
+
+```
+
+2b. Is this slope signfiicantly different than 0?
+
+```{r}
+set.seed(5439)
+
+#step one: we must break the relationship 
+#between ring width and mean annual temp:
+#first, a df that just has mat and rw_mm:
+trees_matrw <- trees[c(3,5)]
+
+#next, we shuffle the ring width values randomly
+#according to my notes from lecture 
+#it is unnecessary to shuffle both mat and rw
+#we just need to break the relationship between them 
+#so I will keep mat in its order and shuffle rw randomly each time:
+trees_matrw_random <- trees_matrw
+trees_matrw_random$rw_mm <- sample(trees_matrw$rw_mm, replace=F)
+
+#okay, now work the above into a function 
+#that I can replicate 1000 times and extract slopes
+
+linearmodel_bootstrap <- function(x) {
+  random <- x
+  random$rw_mm <- sample(x$rw_mm, replace =F)
+  model = lm(formula = rw_mm ~ 1 + mat, data = random)
+  return(coef(model)["mat"])
+}
+
+#check function
+linearmodel_bootstrap(trees_matrw)
+
+#replicate:
+bootstrap_slopes <- replicate(1000, linearmodel_bootstrap(trees_matrw))
+```
+
+2c. The bootstrap plot:
+```{r}
+#and the plot, with our theta:
+plot(density(bootstrap_slopes), "Bootstrap Slopes", "Density", 
+     main="", xlim=c(-0.3, 0.3))
+abline(v=coef(model_1a)["mat"], col="blue")
+abline(v=quantile(bootstrap_slopes, probs = c(0.025, 0.975)), 
+       col="blue", lty=4)
+
+```
+I think this line is extremely outside our confidence interval, and therefore we can say that our linear model is significantly different than zero.  
+
+2d. Plot our scatterplot with 100 replicates plotted over it:
+```{r}
+set.seed(3822474)
+
+#original model from 2a (or really, lab 7)
+model_1a = lm(formula = rw_mm ~ 1 + mat, data = trees)
+
+#I need to modify my formula slightly 
+#to spit out both the intercept and the slope
+linearmodel_bootstrap_complete <- function(x) {
+  random <- x
+  random$rw_mm <- sample(x$rw_mm, replace =F)
+  model = lm(formula = rw_mm ~ 1 + mat, data = random)
+  return(coef(model))
+}
+
+bootstrap_slopesandintercepts <- as.data.frame(replicate(100,
+                                 linearmodel_bootstrap_complete(trees_matrw)))
+#transpose this because this is in WIDE form lmao:
+bootstrap_slopesandintercepts <- as.data.frame(t(bootstrap_slopesandintercepts))
+names(bootstrap_slopesandintercepts) <- c("Intercept", "Slope")
+
+#I think ggplot can handle this easier:
+ggplot()+
+  geom_point(trees, mapping=aes(x=mat, y=rw_mm))+
+  geom_abline(slope=coef(model_1a)["mat"], intercept=coef(model_1a)
+              ["(Intercept)"])+
+  geom_abline(slope=bootstrap_slopesandintercepts$Slope,
+              intercept=bootstrap_slopesandintercepts$Intercept, alpha=0.1)+
+  theme_classic()+
+  xlab("Mean Annual Temperature (C)")+
+  ylab("Ring Growth (mm)")+
+  theme(text=element_text(size=20))
+
+#beaut 
+```
+
+2d. Do this with permutations instead.
+```{r}
+set.seed(95392)
+
+#right so our H0 is that there is no difference between annual temperature and ring growth
+#so we need to plot the difference between mat and rw as such:
+trees_matrw <- trees_matrw %>%
+  mutate(difference = mat - rw_mm)
+
+#then we permutate the combination of the two.
+#I think I need to modify my code so I can print out xstar and ystar:
+permutation_test_plotversion <- function(x, y) {
+  testsample = sample(c(x,y), replace=F)
+  xstar = testsample[1:length(x)]
+  ystar = testsample[(length(x)+1):length(testsample)]
+  stardf = cbind(xstar, ystar) #this only works because they're the same length
+  model = lm(formula = xstar ~ 1 + ystar, data = as.data.frame(stardf))
+  return(coef(model))
+}
+
+permutation_test_plotversion(trees_matrw$mat, trees_matrw$rw_mm)
+#sometimes I'm shocked that I can actually get things to work sometimes
+#let's give this a shot:
+
+permutation_slopesandintercepts <- replicate(100, 
+                                  permutation_test_plotversion(trees_matrw$mat,
+                                  trees_matrw$rw_mm))
+
+permutation_slopesandintercepts <- as.data.frame(t
+                                   (permutation_slopesandintercepts))
+names(permutation_slopesandintercepts) <- c("Intercept", "Slope")
+
+ggplot()+
+  geom_point(trees_matrw, mapping=aes(x=mat, y=difference))+
+  geom_abline(slope=permutation_slopesandintercepts$Slope,
+              intercept=permutation_slopesandintercepts$Intercept, alpha=0.1)+
+  theme_classic()+
+  xlab("Mean Annual Temperature (C)")+
+  ylab("Difference in MAT vs RW")+
+  theme(text=element_text(size=20))
+
+
+```
+
+Well, if the null hypothesis was true, then we would except the difference between MAT and RW to be zero (that there is no difference, as the permutation's H0 states). clearly that is not the case, so in this version of the permutation test I can reject the null and say that there is a difference between MAT and RW.

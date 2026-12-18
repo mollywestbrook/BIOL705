@@ -1,0 +1,3 @@
+"0","x=seq(from=-5, to =max(cichlids$SWS1), length.out=100)"
+"0","lines(x, likSingle3(o$par, x), col=""red"", lwd=3, lty=2)"
+"0",""

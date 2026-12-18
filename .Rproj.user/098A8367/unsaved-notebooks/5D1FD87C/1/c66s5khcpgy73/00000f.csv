@@ -1,0 +1,11 @@
+"0","calculate_mle <- function(q) {
+  mle <- dbinom(40, 100, q)
+  return(mle)
+}
+
+calculate_mle(0.4)
+"
+"1","[1]"
+"1"," 0.08121914"
+"1","
+"

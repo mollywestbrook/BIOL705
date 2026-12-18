@@ -1,0 +1,195 @@
+---
+title: "Lab 11"
+author: "Molly Westbrook"
+date: "2023-04-20"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+```
+
+## Q1
+
+```{r}
+dogs = read.table("http://life.umd.edu/biology/plfj/biostatlab/dog_acl.txt",
+sep = "\t", header = TRUE)
+```
+
+1a. Perform a fisher exact test for the first 100 examples in this dataset.
+```{r}
+#Normally I loathe for loops, however here I think this is the way to do it.
+
+for(i in 1:100) {
+  x = dogs[i,3]
+  y = dogs[i,4]
+  case1total = 196 - x
+  cont1total = 258 - y
+  myrow1 = c(x, case1total)
+  myrow2 = c(y, cont1total)
+  matrix = rbind(myrow1, myrow2)
+  dogs$pval[i] = fisher.test(x = matrix, alternative = "two.sided")$p.value
+}
+
+#haha! for loop achieved
+```
+
+1b. Manhattan Plot of Positions
+```{r}
+plot(x=dogs$pos, y=-log10(dogs$pval), xlab="Chromosome Position", ylab="P-Value", cex=0.1)
+```
+
+1c. Add horizontal line with our bonferroni cutoff:
+
+```{r}
+#bonferonni correction will be quite small:
+alpha_bon <- -log10(0.05/length(dogs$chr))
+
+plot(x=1:nrow(dogs), y=-log10(dogs$pval), xlab="Chromosome Position", ylab="P-Value", cex=0.2)
+abline(h=alpha_bon, col="red", lty=2)
+
+# the ggplot commands for my own reference
+# ggplot(dogs, aes(x=1:nrow(dogs), y=-log10(pval)))+
+#   geom_point(size=0.1)+
+#   theme_classic()
+```
+According to our bonferroni alpha, only 3 SNPs will be significant here. 
+
+1d.
+
+```{r}
+plot(x=1:nrow(dogs), y=-log10(p.adjust(dogs$pval, method="BH")), 
+     xlab="Chromosome Position", ylab="P-Value", cex=0.2)
+abline(h=-log10(0.05), col="red", lty=2)
+
+sum(p.adjust(dogs$pval, method="BH")<0.05)
+```
+Now it looks like about 13 SNPs are significant, but doing the math, we have 17 significant values.
+
+1e. The false positive rate of any test is equal to alpha. Therefore, for our Bonferroni corrected test, the false positive rate is 3.404812e-07, or 0.05/146851, and the number of expected false positives in this dataset is 0.05.
+
+1f. The BH control of False Discoveries is the #false discoveries/total discoveries. The expected number of false positives is alpha, so 17(0.05)= 0.85 false discoveries.
+
+
+## Q2
+
+Setting our simulation:
+```{r}
+#we are running simulations so SET SEED
+set.seed(72594)
+
+nTests = 5000
+nH0false = 1000
+nH0true = nTests - nH0false
+S = c(rnorm(nH0true, mean = 5, sd = 2), rnorm(nH0false, mean = 0, sd = 2))
+# note below I use pmin (not min) so R performs the comparison
+# element-wise
+allPvals = 2 * pmin(pnorm(S, mean = 5, sd = 2), 1 - pnorm(S, mean = 5, sd = 2))
+H0truePvals = allPvals[1:nH0true]
+H0falsePvals = allPvals[-(1:nH0true)]
+```
+
+2a. Building our confusion matrix:
+```{r}
+#row1col1 = H0 is false, and We reject H0:
+row1col1 = sum(H0falsePvals < 0.05)
+row2col1 = sum(H0truePvals < 0.05)
+row1col2 = sum(H0falsePvals > 0.05)
+row2col2 = sum(H0truePvals > 0.05)
+confusionmatrix = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix
+```
+
+2b. Correct alpha with a Bonferroni correction:
+```{r}
+alpha_bon = 0.05/5000
+
+row1col1 = sum(H0falsePvals < alpha_bon)
+row2col1 = sum(H0truePvals < alpha_bon)
+row1col2 = sum(H0falsePvals > alpha_bon)
+row2col2 = sum(H0truePvals > alpha_bon)
+confusionmatrix_bon = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix_bon
+```
+The FPR is #false positives/total # tests, which here is 982/5000. Our false discovery rate is the #false discoveries/total discoveries, or 18/1000. And our power is equal to 1-alpha, which here is 0.99995. If we do it by hand, and calculate power as TP/TP+TN, then we get 0.80, which is lower than it theoretically should be...
+
+2c. Correct alpha with BH method:
+```{r}
+#aka, correct the p-value:
+
+H0truePvals_BH = p.adjust(H0truePvals, method="BH")
+H0falsePvals_BH = p.adjust(H0falsePvals, method="BH")
+
+#and the same thing with our original alpha 0.05:
+row1col1 = sum(H0falsePvals_BH < 0.05)
+row2col1 = sum(H0truePvals_BH < 0.05)
+row1col2 = sum(H0falsePvals_BH > 0.05)
+row2col2 = sum(H0truePvals_BH > 0.05)
+confusionmatrix_BH = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix_BH
+```
+Our false positive rate is #false positives/total number of tests, or 360/5000. Our false discovery rate is the number of false discoveries/number of discoveries, or 360/1000. Our power is 1-alpha, but I adjusted the p-values, so alpha is still 0.05, and power is 0.95.
+
+2d. How about decreasing H0False rate?
+```{r}
+#well, let's try it:
+
+set.seed(2949)
+
+nTests = 5500
+nH0false = 500
+nH0true = nTests - nH0false
+S = c(rnorm(nH0true, mean = 5, sd = 2), rnorm(nH0false, mean = 0, sd = 2))
+# note below I use pmin (not min) so R performs the comparison
+# element-wise
+allPvals = 2 * pmin(pnorm(S, mean = 5, sd = 2), 1 - pnorm(S, mean = 5, sd = 2))
+H0truePvals = allPvals[1:nH0true]
+H0falsePvals = allPvals[-(1:nH0true)]
+
+#new confusion matrix:
+row1col1 = sum(H0falsePvals < 0.05)
+row2col1 = sum(H0truePvals < 0.05)
+row1col2 = sum(H0falsePvals > 0.05)
+row2col2 = sum(H0truePvals > 0.05)
+confusionmatrix = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix
+```
+
+Without any corrections, if we decrease the proportion of false null hypotheses, the rate of fale positives goes to 0.056 from 0.053, so about the same. The rate of false discoveries increases from 0.29 to 0.77.  
+2e.
+```{r}
+alpha_bon = 0.05/5000
+
+row1col1 = sum(H0falsePvals < alpha_bon)
+row2col1 = sum(H0truePvals < alpha_bon)
+row1col2 = sum(H0falsePvals > alpha_bon)
+row2col2 = sum(H0truePvals > alpha_bon)
+confusionmatrix_bon = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix_bon
+```
+Compared to the original bonferroni corrected data, our false positive rate is still zero, so no change. Our false discovery rate is also still zero, but the number of true discoveries decreased.
+2f. 
+```{r}
+H0truePvals_BH = p.adjust(H0truePvals, method="BH")
+H0falsePvals_BH = p.adjust(H0falsePvals, method="BH")
+
+row1col1 = sum(H0falsePvals_BH < 0.05)
+row2col1 = sum(H0truePvals_BH < 0.05)
+row1col2 = sum(H0falsePvals_BH > 0.05)
+row2col2 = sum(H0truePvals_BH > 0.05)
+confusionmatrix_BH = rbind(c(row1col1, row2col1), c(row1col2, row2col2))
+confusionmatrix_BH
+```
+With the BH correction, our false positive rate and our false discovery rate goes to zero. 
+
+
+
+
+
+

@@ -1,0 +1,44 @@
+---
+title: "Lab notes from Lecture/Lab 1"
+author: "Molly"
+output: word_document
+---
+
+```{r, include=FALSE}
+# The below commands will make your code easier for me to read after knitting.
+# Please don't delete unless you are careful in your use of whitespace.
+library(formatR)
+knitr::opts_chunk$set(tidy = TRUE)
+```
+
+# Phillip's example plot
+
+```{r}
+a_number <- 5+3
+a_number
+
+x <- c(1:5)
+plot(x=x, y=x^2)
+
+#nice
+```
+
+# Phillip's example function
+
+```{r}
+
+myadder <- function(arg1, arg2){
+  mysum = arg1 + arg2
+  return(mysum)
+}
+
+#then let's do an example:
+
+#direct input
+myadder(2, 4)
+
+#
+
+
+
+```

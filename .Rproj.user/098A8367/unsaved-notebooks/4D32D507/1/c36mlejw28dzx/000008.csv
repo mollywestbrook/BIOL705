@@ -1,0 +1,2 @@
+"0","plot(x = treegrowth$mat, y = treegrowth$rw_mm, xlab = ""Mean Annual Temperature (C)"","
+"0","ylab = ""Ring width (mm)"")"

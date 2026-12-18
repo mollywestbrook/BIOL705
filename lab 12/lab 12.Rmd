@@ -1,0 +1,213 @@
+---
+title: "Lab 12"
+author: "Molly Westbrook"
+date: "2023-04-27"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+## Q1
+
+```{r}
+#load our cichlid data again
+cichlids = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/cichlids.txt",
+sep = "\t", quote = "", header = TRUE)
+```
+
+1a. 
+```{r}
+#likelihood functions:
+likSingle2 = function(parameters, x) {
+  return(dnorm(x, mean=parameters["mu1"], sd=parameters["sd1"])*parameters["p1"] +
+           dnorm(x, mean=parameters["mu2"], sd=parameters["sd2"])*(1-parameters["p1"]))
+  }
+llikAll2 = function(parameters, x) {
+  if (any(parameters < 0) || parameters["p1"] > 1) {
+    return(-Inf)
+    } else {
+      return(sum(log(likSingle2(parameters, x))))
+    }
+}
+
+#and the evaluation:
+parameterInitialVals = c(mu1=0,sd1=2, mu2=18,sd2=2, p1=.8)
+o=optim(par=parameterInitialVals, fn=llikAll2, x=cichlids$SWS1, control=list(fnscale=-1))
+o$par #MLE
+MLL2=o$value # save the maximum log likelihood for 2-mode model
+MLL2
+hist(cichlids$SWS1, probability=TRUE, breaks=50, xlab="SWS1 gene expression")
+x=seq(from=-5, to =max(cichlids$SWS1), length.out=100)
+lines(x, likSingle2(o$par, x), col="red", lwd=3, lty=2)
+```
+1b. Fit a single distribution with mle:
+
+```{r}
+#if it's a single distribution, no need to be adding multiple distributions
+#to our liksingle function:
+likSingle1 = function(parameters, x) {
+  return(dnorm(x, mean=parameters["mu1"], sd=parameters["sd1"]))
+}
+llikAll1 = function(parameters, x) {
+  #if (any(parameters < 0) || parameters["p1"] > 1) {
+  #  return(-Inf)
+  #  } else {
+      return(sum(log(likSingle1(parameters, x))))
+   # }
+}
+
+#our initial parameters:
+parameterInitialVals = c(mu1 = 0, sd1 = 2)
+#and the rest of the code
+o=optim(par=parameterInitialVals, fn=llikAll1, x=cichlids$SWS1, control=list(fnscale=-1))
+o$par #MLE
+MLL1=o$value # save the maximum log likelihood for 1-mode model
+MLL1
+hist(cichlids$SWS1, probability=TRUE, breaks=50, xlab="SWS1 gene expression")
+x=seq(from=-5, to =max(cichlids$SWS1), length.out=100)
+lines(x, likSingle1(o$par, x), col="red", lwd=3, lty=2)
+
+#not a great fit lol
+
+```
+1c. Fit three distributios with MLE:
+
+```{r}
+#like before, we just modify the number of distributions that go into this:
+
+#likelihood functions:
+likSingle3 = function(parameters, x) {
+  return(dnorm(x, mean=parameters["mu1"], sd=parameters["sd1"])*parameters["p1"] +
+           dnorm(x, mean=parameters["mu2"], sd=parameters["sd2"])*parameters["p2"] + 
+           dnorm(x, mean=parameters["mu3"],
+                 sd=parameters["sd3"])*(1-(parameters["p1"]+parameters["p2"])))
+  }
+llikAll3 = function(parameters, x) {
+  if (any(parameters < 0) 
+      || parameters["p1"] > 1 
+      || parameters["p2"] > 1 
+      || (parameters["p1"] + parameters["p2"]) > 1) {
+    return(-Inf)
+    } else {
+      return(sum(log(likSingle3(parameters, x))))
+    }
+}
+
+#and the evaluation:
+parameterInitialVals = c(mu1 = 0, sd1 = 2, mu2 = 5, 
+                         sd2 = 2, mu3 = 18, sd3 = 2, 
+                         p1 = 0.8, p2 = 0.1)
+o=optim(par=parameterInitialVals, fn=llikAll3, x=cichlids$SWS1, control=list(fnscale=-1))
+o$par #MLE
+MLL3=o$value # save the maximum log likelihood for 2-mode model
+MLL3
+hist(cichlids$SWS1, probability=TRUE, breaks=50, xlab="SWS1 gene expression")
+x=seq(from=-5, to =max(cichlids$SWS1), length.out=100)
+lines(x, likSingle3(o$par, x), col="red", lwd=3, lty=2)
+
+```
+1d. Likelihood ratio test for 2-distribution model vs 1-distribution model
+
+```{r}
+#likelihood ratio test:
+#lambda = -2ln(Mn/Mg) or -2(lnMn - lnMg)
+#model 1 is nested inside model 2
+
+lambda = -2*(MLL1 - MLL2)
+lambda
+
+pchisq(q=lambda, df=length(cichlids$SWS1)-1, lower.tail = FALSE)
+```
+Our p-value is 0.0002, which means we reject the null hypothesis and the generalized model is preferred. This is intuitive; visually the two-distribution model fits better. 
+
+1e. Likelihood ratio test for 3-distribution model vs 2-distribution model
+
+```{r}
+lambda = -2*(MLL2 - MLL3)
+lambda
+
+pchisq(q=lambda, df=length(cichlids$SWS1)-1, lower.tail = FALSE)
+
+```
+
+The p-value is 1, which means we fail to reject and the nested model is preferred. Again, this makes sense as the two-distribution model looks like it would fit better.
+
+1f. Using bootstrap resampling for Model 2, report confidence intervals for each parameter.
+
+```{r}
+#Model 2 is our ideal model. We need to resample cichlids$SWS1
+#and refit the model >1000 times
+#I think my move is to modify the function I wrote back in lab 10 Q2 (sort of)
+
+#because this is random I need to set.seed:
+set.seed(6398467)
+
+mll_bootstrap <- function(x) {
+  random = sample(x, replace=F)
+  parameterInitialVals = c(mu1=0,sd1=2, mu2=18,sd2=2, p1=.8)
+  o=optim(par=parameterInitialVals, fn=llikAll2, x=random, control=list(fnscale=-1))
+  return(o$par)
+}
+
+bootstraps_mll <- replicate(1000, mll_bootstrap(cichlids$SWS1))
+bootstraps_mll <- t(bootstraps_mll)
+
+quantile(bootstraps_mll[,"mu1"], probs = c(0.025, 0.975))
+quantile(bootstraps_mll[,"sd1"], probs = c(0.025, 0.975))
+quantile(bootstraps_mll[,"mu2"], probs = c(0.025, 0.975))
+quantile(bootstraps_mll[,"sd2"], probs = c(0.025, 0.975))
+quantile(bootstraps_mll[,"p1"], probs = c(0.025, 0.975))
+
+```
+## Q2
+
+2a. You cannot use LRT as these models are no longer nested inside each other.
+
+2b. Leave-One-Out cross validation for Model 2:
+```{r}
+
+parameterInitialVals = c(mu1=0,sd1=2, mu2=18,sd2=2, p1=.8)
+mle_model2 <- c()
+
+for (i in 1:nrow(cichlids)) {
+  o=optim(par=parameterInitialVals, fn=llikAll2, x=cichlids$SWS1[-i], control=list(fnscale=-1))
+  mle_model2[i] <- likSingle2(o$par, cichlids$SWS1[i])
+}
+CV_m2 <- mean(mle_model2)
+CV_m2
+```
+
+2c. And the cross validation for our exponential model:
+```{r}
+#new exponential model:
+likSingleEN = function(parameters, x) {
+  return(dexp(x, rate = parameters["lambda1"]) * parameters["p1"] +
+           dnorm(x, mean = parameters["mu2"], sd = parameters["sd2"]) *
+           (1 - parameters["p1"]))
+}
+
+llikAllEN = function(parameters, x) {
+  if (any(parameters < 0) || parameters["p1"] > 1) {
+    return(-Inf)
+    } else {
+      return(sum(log(likSingleEN(parameters, x))))
+    }
+}
+
+parameterInitialVals = c(lambda1 = 1, mu2 = 18, sd2 = 2, p1 = 0.8)
+mle_exp <- c()
+
+for (i in 1:nrow(cichlids)) {
+  o=optim(par=parameterInitialVals, fn=llikAllEN, x=cichlids$SWS1[-i], control=list(fnscale=-1))
+  mle_exp[i] <- likSingleEN(o$par, cichlids$SWS1[i])
+}
+CV_exp <- mean(mle_exp)
+CV_exp
+```
+
+1d. Because we are evaluating log likelihood, we want a higher score. By these constraints, the exponential mixed model has a higher CV, so it is the better fit (as Philip said in 2a)

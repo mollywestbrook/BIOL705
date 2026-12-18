@@ -1,0 +1,76 @@
+---
+title: "BIOL705 Lab 1"
+author: "Molly Westbrook"
+date: "2023-01-26"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Q1
+
+Write a function that takes as single argument (a numeric vector of arbitrary length) and returns the arithmetic mean of the numbers in the vector.
+
+```{r}
+
+calculate_mean <- function(x){
+  y = 0
+  for (i in 1:length(x)) {
+    y = y + x[i]
+  }
+  mean = y/length(x)
+  return(mean)
+}
+
+```
+
+## Q2
+
+Now that you've defined your function above, call your function once with each of the following four input vectors. Make sure the numeric results (the four means) are visible in your output document.
+
+```{r}
+vector1 = 10:20
+vector2 = c(5,9,7)
+# FYI, code below generates random values from a normal distribution
+set.seed(1); vector3 = rnorm(n=50, mean=5, sd=5)
+set.seed(1); vector4 = rnorm(n=500, mean=5, sd=5)
+
+calculate_mean(vector1)
+
+calculate_mean(vector2)
+
+calculate_mean(vector3)
+
+calculate_mean(vector4)
+
+```
+
+## Q3
+
+Take a scatter plot of the values in vector3 on a number line where the x coordinate is the value in vector3 and the y coordinate is 1. If you use the "plot" function, you will need to provide R with the same quantity of y values as x values, so set y=rep(1, length.out=length(vector3)). Then, visually indicate the mean by adding a vertical line to the plot with abline(v=..., col="red") where you replace "..." with your calculated mean value.
+
+```{r}
+
+#doing it in plot
+
+plot(x=vector3, y=rep(1, length.out=length(vector3)), col="purple", xlab="Vector 3", ylab="One")
+abline(v=calculate_mean(vector3), col="red")
+
+#the way molly would do it
+
+require(tidyverse)
+
+vector3df <- as.data.frame(vector3)
+
+ggplot(vector3df, aes(x=vector3, y=1))+
+  geom_point(color="purple", size=2)+
+  geom_vline(xintercept=calculate_mean(vector3df$vector3), color="red")+
+  theme_classic()+
+  xlab("Vector 3")+
+  ylab("One")
+
+```

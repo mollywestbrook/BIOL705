@@ -1,0 +1,2 @@
+"0","treegrowth = read.table(file = ""http://life.umd.edu/biology/plfj/biostatlab/mntreeringdat.csv"","
+"0","sep = "","", header = TRUE)"

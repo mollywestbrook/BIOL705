@@ -1,0 +1,179 @@
+---
+title: "Lab 13"
+author: "Molly Westbrook"
+date: "2023-05-04"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+## Q1
+
+1a. Function to calculate Power
+```{r}
+
+powercalc <- function(nc, pc, nw, pw) {
+  nreps = 0
+  for (i in 1:1000) {
+  control_eth = rbinom(1, nc, pc)
+  control_noeth = nc - control_eth
+  wasp_eth = rbinom(1, nw, pw)
+  wasp_noeth = nw - wasp_eth
+  c1 <- c(control_eth, wasp_eth)
+  c2 <- c(control_noeth, wasp_noeth)
+  testtable <- cbind(c1, c2)
+  pval = fisher.test(testtable)$p.value
+  if (pval < 0.05) {
+    nreps = nreps + 1
+  }
+  }
+  return(nreps/1000)
+}
+```
+
+
+1b. Replicate above function with nc=nw=100, pc=0.3, pw=0.5 1000x times.
+```{r}
+set.seed(284392)
+ho_results <- powercalc(100, 0.3, 100, 0.5)
+ho_results
+```
+
+For this simulation, our power is 817/1000, or about 82%.
+
+1c. Plot power as a function of sample size.
+```{r}
+set.seed(638109)
+seq = round(seq(from=10, to=200, length.out=10))
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(seq[i], 0.3, seq[i], 0.5)
+}
+
+plot(seq, h0, xlab="Sample Size", ylab="Power")
+```
+1d. Vary the probability of laying in presence of wasps instead. 
+```{r}
+set.seed(68549)
+seq = seq(from=0, to=1, length.out=10)
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(100, 0.3, 100, seq[i])
+}
+
+plot(seq, h0, xlab="Prob of Eggs in Eth in Presence of Wasps", ylab="Power")
+```
+1e. 
+```{r}
+set.seed(7349032)
+seq = seq(from=0, to=1, length.out=10)
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(100, 0.4, 100, seq[i])
+}
+
+plot(seq, h0, xlab="Prob of Eggs in Eth in Presence of Wasps", ylab="Power")
+
+```
+The lowest power has shifted higher to center around 0.4, rather than 0.3. 
+
+1f.
+```{r}
+set.seed(12543)
+
+
+seq = round(seq(from=10, to=1000, length.out=20))
+
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(seq[i], 0.3, seq[i], 0.4)
+}
+plot(seq, h0, xlab="Sample Size", ylab="Power")
+
+```
+For power 0.8, the sample size is approximately 350.
+
+1g.
+```{r}
+seq = round(seq(from=10, to=100, length.out=10))
+
+h0 <- c()
+for (i in 1:length(seq)) {
+  h0[i] <- powercalc(seq[i], 0.3, seq[i], 0.8)
+}
+plot(seq, h0, xlab="Sample Size", ylab="Power")
+
+
+```
+For a pw=0.8, you only need a sample size of about 20.
+
+## Q2
+```{r}
+yfv = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/yfv.txt",
+sep = "\t", quote = "", header = TRUE)
+```
+
+2a. Scatterplot CD8 activation:
+```{r}
+sevenvseleven <- ggplot(yfv, aes(x=CD8.7, y=CD8.11))+
+  geom_point(size=2)+
+  theme_classic()+
+  theme(text=element_text(size=20))
+sevenvseleven
+
+elevenvsfourteen <- ggplot(yfv, aes(x=CD8.11, y=CD8.14))+
+  geom_point(size=2)+
+  theme_classic()+
+  theme(text=element_text(size=20))
+elevenvsfourteen
+```
+
+Any sort of general pattern would be a sign there could be a correlation. For both of these, there seems to be a loose positive linear correlation, but an exponential or even a nonlinear pattern could indicate a relationship, but the actual math will inform us if it's strong or not.
+
+2b.
+```{r}
+#between 7 and 11:
+
+sevenvs11 <- cor(yfv$CD8.7, yfv$CD8.11)
+sevenvs11
+
+elevvs14 <- cor(yfv$CD8.11, yfv$CD8.14)
+elevvs14
+```
+
+2c. Bootstrapping to determine confidence intervals!
+```{r}
+#seven vs eleven
+
+set.seed(983721)
+#first, we'll drop columns that we aren't interested in
+svse <- yfv[,c(5:6)]
+#the bootstrap
+calculate_cor_bootstrap <- function(df) {
+  bootstrap <- slice_sample(df, n=length(df[,1]), replace=TRUE)
+  correlation <- cor(bootstrap[,1], bootstrap[,2])
+  return(correlation)
+}
+
+svse_bootstrap_cors <- replicate(1000, calculate_cor_bootstrap(svse))
+quantiles <- quantile(svse_bootstrap_cors, probs = c(0.025, 0.975))
+quantiles
+
+#eleven vs fourteen
+set.seed(345)
+evsf <- yfv[,c(6:7)]
+
+evsf_bootstrap_cors <- replicate(1000, calculate_cor_bootstrap(evsf))
+quantiles <- quantile(evsf_bootstrap_cors, probs = c(0.025, 0.975))
+quantiles
+```
+The confidence interval for day7 and day 11's correlation is [0.61, 3.07]. This does not include our calculated correlation coefficent of 0.36, so we reject the null and can say these days are correlated. The confidence interval for day 11 and day 14's correlation is [0.42, 0.78], which includes our correlation coefficient of 0.64, and thus we accept the null and cannot say these two days are correlated. 
+
+
+
+

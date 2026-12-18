@@ -1,0 +1,222 @@
+---
+title: "Lab 7"
+author: "Molly Westbrook"
+date: "2023-03-09"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+knitr::opts_chunk$set(tidy = "styler")
+```
+
+## Q1
+
+We're working with the binomial distribution of offspring sex of x=40 males of n=100 offspring from class.
+
+1a. Write a function to calculate MLE
+
+```{r}
+
+#likelihood(theta | x) is equivalent to Pr (x | theta), therefore
+ 
+calculate_mle <- function(q) {
+  mle <- dbinom(40, 100, q)
+  return(mle)
+}
+
+calculate_mle(0.4)
+
+```
+
+1b. 
+
+```{r}
+optimize(calculate_mle, lower = 0, upper = 1, maximum = TRUE)
+
+mle <- calculate_mle(0.4)
+mle
+```
+1c.
+
+```{r}
+
+mlecurve <- calculate_mle(seq(from=0, to=1, length.out=50))
+
+plot(y=mlecurve, x=seq(from=0, to=1, length.out=50), xlab="Likelihood of P Given Data", 
+     ylab="Maximum Likelihood of Q")
+abline(v=0.4, col="blue")
+
+```
+1d. Find the 95% confidence interval. Start with the lower bound of 2.5%
+
+```{r}
+
+#our new function to solve for the 97.5 percentile
+solveforupperbound <- function(q) {
+  root <- pbinom(40, 100, q) - 0.025
+  return(root)
+}
+
+#calculate the root
+upper <- uniroot(solveforupperbound, interval=c(0,1))
+upper
+
+#display our upper bound on the plot
+plot(y=mlecurve, x=seq(from=0, to=1, length.out=50), xlab="Likelihood of P Given Data", 
+     ylab="Maximum Likelihood of Q")
+abline(v=0.4, col="blue")
+abline(v=upper[1], col="red")
+```
+1e. 
+```{r}
+
+#our new function to solve for the 97.5 percentile
+solveforlowerbound <- function(q) {
+  y <- (1 - pbinom(39, 100, q))
+  root <- y - 0.025
+  return(root)
+}
+
+#calculate the root
+lower <- uniroot(solveforlowerbound, interval=c(0,1))
+lower
+
+plot(y=mlecurve, x=seq(from=0, to=1, length.out=50), xlab="Likelihood of P Given Data", 
+     ylab="Maximum Likelihood of Q")
+abline(v=0.4, col="blue")
+abline(v=upper[1], col="red")
+abline(v=lower[1], col="red")
+
+
+```
+1f.
+
+Our MLE in this case is q=0.5. So, our H0 would be that MLE is not 0.5. Our confidence interval runs (0.303, 0.502), so therefore, MLE is within the confidence interval, and we would reject the null hypothesis.
+
+1g. Our pvalue calculation
+
+```{r}
+
+#pval is 2*min({S <= s} or {S >= s}) where s is 0.5
+
+est1 <- pbinom(40, 100, 0.5)
+est1
+est2 <- (1-pbinom(39, 100, 0.5))
+est2
+
+#est1 is smaller
+
+pval <- 2*est1
+pval
+```
+
+Our p-value os 0.057, which is less than an alpha of 0.05, so we would fail to reject the null hypothesis above. However, as mentioned in class, p-values are very arbitrary and a p-value of 0.057 is quite close to being significant, so it may be work it to run another experiment and see if that value holds constant or changes.
+
+1f.
+
+Just to see for myself: 
+```{r}
+binom.test(40, 100, p=0.5)
+```
+And cool, p=0.057
+
+## Q2
+
+2a.
+
+```{r}
+#let's make this contigency into a matrix:
+
+col1 <- c(209, 184, 27)
+col2 <- c(117, 124, 227)
+
+contingencytable_wasp <- cbind(col1, col2)
+contingencytable_wasp <- as.data.frame(contingencytable_wasp)
+names(contingencytable_wasp) <- c("NoEtoh", "Etoh")
+
+contingencytable_wasp <- contingencytable_wasp %>%
+  mutate(total = rowSums(.))
+
+prop_etoh <- contingencytable_wasp$Etoh/contingencytable_wasp$total
+prop_etoh
+
+```
+2b. Our hypothesis is that the flies dose with alcohol when exposed to wasps, in this case male wasps. So the null hypothesis that makes the most sense to me is that flies will not dose with alcohol when exposed to wasps. They could either be laying in either dish without any preference, or they could only be laying in the no ethanol plate, so it will be a two-sided test. 
+
+2c. 
+
+```{r}
+#let's modify our original table to just the male wasps:
+
+contingencytable_malewasps <- head(contingencytable_wasp, -1)
+contingencytable_malewasps <- contingencytable_malewasps[-c(3)]
+
+#and the stat test:
+
+fisher.test(x = contingencytable_malewasps, alternative = "two.sided")
+```
+
+Our p-value is 0.2873. Using a standard alpha=0.05, we fail to reject the null hypothesis.
+
+2d.
+
+```{r}
+
+contingencytable_femalewasps <- contingencytable_wasp[-2, ]
+contingencytable_femalewasps <- contingencytable_femalewasps[-c(3)]
+
+```
+
+Our hypothesis is that flies dose with alcohol when exposed to wasps, so our null hypothesis is they do not dose with alcohol when exposed to wasps. This is two-sided for the same logic as above.
+
+2e
+```{r}
+fisher.test(x = contingencytable_femalewasps, alternative = "two.sided")
+```
+
+Our p-value is basically zero, which is less than alpha=0.05. So we reject the null hypothesis. 
+
+2f:
+
+```{r}
+contingencytable_femalewaspstiny <- contingencytable_femalewasps/10
+contingencytable_malewaspstiny <- contingencytable_malewasps/10
+
+fisher.test(x = contingencytable_femalewaspstiny, alternative = "two.sided")
+fisher.test(x = contingencytable_malewaspstiny, alternative = "two.sided")
+
+
+```
+
+The p-values are both larger with the smaller datasets (thus making the H0 for both conditions wasps even more likely, though we still reject for females and fail to reject for males).
+
+## Q3
+
+3a. Our false positive rate is equal to alpha, so 5% of the time we will reject the null when we want to fail to reject, or a 5% type-1 error rate. 
+
+3b. Type 2 errors are not directly related to any value within our statistical test, so the only way to calculate the rate is to run simulations as stated and have an existing distribution of data to test.
+
+3c. 
+
+```{r}
+set.seed(1245)
+N = 1000
+results = replicate(n = 1000, {
+# simulate our two random values
+ancient = rpois(n = 1, lambda = 50)
+modern = rpois(n = 1, lambda = 60)
+# calculate p-value and compare to alpha
+poisson.test(x = c(ancient, modern))$p.value < 0.1
+})
+# count proportion of time we fail to reject
+1 - sum(results)/N
+```
+
+Our type 1 error is alpha, so we will commit a type 1 error 10% of the time. Running the simulation by changing our alpha to 0.1, we actually commit a type 2 error approximately 78% of the time, which is still pretty high but not as bad as with an alpha of 0.05. However, we'll be getting false positives more of the time. This is a bit of a sticky situation. 

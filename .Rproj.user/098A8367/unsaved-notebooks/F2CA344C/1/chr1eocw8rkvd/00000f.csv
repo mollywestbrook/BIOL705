@@ -1,0 +1,32 @@
+"0","set.seed(2035031)
+
+thetadistribution_test4 <- replicate(1000, 
+                           permutation_test(control$difference, drugA$difference))
+thetadistribution_test5 <- replicate(1000, 
+                           permutation_test(control$difference, drugB$difference))
+thetadistribution_test6 <- replicate(1000, 
+                           permutation_test(drugA$difference, drugB$difference))
+
+pval_test4 = sum(thetadistribution_test4 > (mean(control$difference) -
+       mean(drugA$difference)))/length(thetadistribution_test4)
+pval_test5 = sum(thetadistribution_test5 > (mean(control$difference) -
+       mean(drugB$difference)))/length(thetadistribution_test5)
+pval_test6 = sum(thetadistribution_test6 > (mean(drugA$difference) -
+       mean(drugB$difference)))/length(thetadistribution_test6)
+
+pval_test4
+"
+"1","[1]"
+"1"," 0.049"
+"1","
+"
+"0","pval_test5"
+"1","[1]"
+"1"," 0.279"
+"1","
+"
+"0","pval_test6"
+"1","[1]"
+"1"," 0.735"
+"1","
+"

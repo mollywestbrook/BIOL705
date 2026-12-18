@@ -1,0 +1,360 @@
+---
+title: 'Lab 3: Data Exploration'
+author: "Molly Westbrook"
+date: "2023-02-09"
+output:
+  pdf_document: default
+  html_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Data Load in
+
+```{r}
+cichlids = read.table(file = "http://life.umd.edu/biology/plfj/biostatlab/cichlids.txt",
+sep = "\t", quote = "", header = TRUE)
+
+#for molly, who likes to work in dataframe, going to do this:
+cichlids <- as.data.frame(cichlids)
+
+#note: importing the dataset kinda messed up the water clarity label, 
+#so I'll just rename it here:
+
+names(cichlids)[13] <- "WaterClarity"
+
+#and we'll go ahead and load packages I like to work in
+library(tidyverse) #for dplyr and ggplot functionality
+library(reshape2) #I use melt() later on
+library(RColorBrewer) #for access to colorblind friendly palettes
+```
+
+## Q1:
+
+1a: How many fish/rows?
+
+A: 94 rows = 94 fish
+
+1b: How many variables/ columns?
+
+A: 13 rows. It looks like some of these are explanatory (Lake, Genus, Species, Location, Habitat, Forging and Water Clarity) and some are responsive (SWS1, SWS2A, SWS2B, RH2B, RH2A, LWS).
+
+1c. What are the names of these variables?
+
+Lake, Genus, Species, Location, SWS1, SWS2B, SWS2A, RH2B, RH2A, LWS, Habitat, Forging and Water Clarity
+
+1d. Make bar plots of the following:
+
+i.  Number of fish in each lake
+
+```{r}
+
+#summary:
+
+fishbylake <- cichlids %>%
+  group_by(Lake) %>%
+  summarize(fishcounts = n())
+
+ggplot(fishbylake, aes(x=Lake, y=fishcounts))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  ylab("Count of Fish Samples")+
+  theme(text = element_text(size = 20))   
+
+```
+
+ii. And by water clarity
+
+```{r}
+
+fishbyclarity <- cichlids %>%
+  group_by(WaterClarity) %>%
+  summarize(fishcounts = n())
+
+ggplot(fishbyclarity, aes(x=WaterClarity, y=fishcounts))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  ylab("Count of Fish Samples")+
+  xlab("Water Clarity")+
+  theme(text = element_text(size = 20))  
+
+```
+
+## Q2
+
+These data contain relative measures of gene expression, so they sum to 100% for each individual. However, the dynamic range for the qPCR data may vary from gene to gene.
+
+2a: Make a box plot, strip chart, histogram, and kernel density estimate plots (see lecture notes for R code to make these plots) for the SWS1 expression data
+
+i.  Box Plot
+
+```{r}
+
+ggplot(cichlids, aes(x="", y=SWS1))+
+  geom_boxplot()+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression")+
+  theme(text = element_text(size = 20))  
+
+```
+
+ii. Strip Chart
+
+```{r}
+
+#a boxplot displays the median, 
+#however here I am displaying the mean...
+#slightly different values hm hm
+
+ggplot(cichlids, aes(x= "", y= SWS1))+
+  geom_point(stat="identity")+
+  stat_summary(fun="mean", geom="crossbar", color="red")+
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression")+
+  theme(text = element_text(size = 20))
+
+```
+
+iii. Histogram
+
+```{r}
+
+#after a bit of fiddling, I think binwidth=0.5 
+#captures everything without being unnecessary
+
+ggplot(cichlids, aes(x=SWS1))+
+  geom_histogram(binwidth = 0.5)+  
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression Count")+
+  theme(text = element_text(size = 20))
+
+```
+
+iv. Kernel Density
+
+```{r}
+#I am going to display this both with ggplot's automatic bw calculation
+ggplot(cichlids, aes(x=SWS1))+
+  geom_density(linewidth=1.5)+  
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression Count")+
+  theme(text = element_text(size = 20))
+
+#and also using a much smaller bw like in the histogram above
+ggplot(cichlids, aes(x=SWS1))+
+  geom_density(bw=0.5, linewidth=1.5)+  
+  theme_classic()+
+  xlab("SWS1")+
+  ylab("Gene Expression Count")+
+  theme(text = element_text(size = 20))
+
+```
+
+2b. Definitely when I use ggplot's automatic bw calculation, there are two modes (one around like 1 or so, and another at about 16). However, when I start to make the bw or the binwidth in a histogram smaller, it becomes a little less obvious that's what's going on, though there is still a large hump at about 17. These plots contain all SWS1 data across all variables, so I'd be curious if the second mode is happening due to some other confounding factor -- lake, water clarity or something like that. We'd have to dig more into the data to figure that out.
+
+## Q3
+
+While the full distributions above are useful, it can be difficult to see patterns and relationships between variables when looking at so much data. Next you'll use some summary statistics to help focus the eye:
+
+3a. Make and report a matrix of the mean expression of each gene for each lake.
+
+```{r}
+geneexpressionsummary <- cichlids %>%
+  group_by(Lake) %>%
+  summarize(SWS1 = mean(SWS1), 
+            SWS2B = mean(SWS2B), 
+            SWS2A = mean(SWS2A), 
+            RH2B = mean(RH2B), 
+            RH2A = mean(RH2A), 
+            LWS = mean(LWS))
+
+geneexpressionsummary
+```
+
+3b. Plot the means
+
+```{r}
+
+#I think the best way to do this for me, personally is with a
+#grouped bar plot. So, I'm going to melt the data so we have
+#a variable "Gene", and all the genes go in that column.
+
+geneexpressionsummary <- melt(geneexpressionsummary, value.name="MeanExpression", id=c("Lake"))
+names(geneexpressionsummary)[2] <- "Gene"
+
+ggplot(geneexpressionsummary, aes(x=Gene, y=MeanExpression, group=Lake, fill=Lake))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  xlab("Gene")+
+  ylab("Mean Expression")+
+  theme(text = element_text(size = 20), axis.text=element_text(size=13))+
+  scale_fill_brewer(palette="Dark2") #theoretically this is a color blind friendly palette
+
+```
+
+3c. Come up with a cool creative statistic.
+
+A. Personally, for me, I really like to see a boxplot with all of the individual data points overlaid. This is visually confusing, but for me is extremely helpful to visualize and conceptualize a dataset and is often the place that I start.
+
+```{r}
+
+#Right, so I will do this one step at a time:
+
+#step one: a little bit of reformatting for cichlids. 
+#I will pull the same melt move I did in the previous question:
+
+cichlidsmelt <- melt(cichlids, value.name="RelativeFrequency", 
+                     id=c("Lake", "Genus", "Species", "Location", 
+                          "Habitat", "Foraging", "WaterClarity"))
+names(cichlidsmelt)[8] <- "Gene"
+
+#boxplots use quartiles, so I'll just go ahead and calculate 
+#a quartile summary here so we can view it in a table as well
+#I am going to do this by lake, otherwise the number of groups
+#will be overwhelming but I'd be curious to see if habitat or 
+#foraging style is affecting opsin expression
+
+geneexpressionquartiles <- cichlidsmelt %>%
+  group_by(Lake, Gene) %>%
+  summarize(FrequencyQuantiles = 
+              quantile(RelativeFrequency, prob=c(.25, .5, .75)))
+
+geneexpressionquartiles
+
+#we'll start with just a boxplot:
+
+ggplot(cichlidsmelt, aes(x=Lake, y=RelativeFrequency, fill=Gene))+
+  geom_boxplot()+
+  theme_classic()+
+  xlab("Lake")+
+  ylab("Relative Frequecy")+
+  theme(text = element_text(size = 20), axis.text=element_text(size=13))+
+  scale_fill_brewer(palette="Dark2")
+
+#ok it's pretty obvious there's an outlier among these data
+
+#let's add the raw points as well though:
+
+ggplot(cichlidsmelt, aes(x=Lake, y=RelativeFrequency, fill=Gene))+
+  geom_boxplot(outlier.shape=NA)+
+  geom_jitter(position=position_jitterdodge(jitter.width=0.2))+
+  theme_classic()+
+  xlab("Lake")+
+  ylab("Relative Frequecy")+
+  theme(text = element_text(size = 20), axis.text=element_text(size=13))+
+  scale_fill_brewer(palette="Dark2")
+
+#Beautiful. A mess, but a mess that makes sense to me :D
+
+```
+
+A: I used quartiles, which can be calculated (the 25th, for example) as Rank = Percentile / 100 \* (number of items + 1) ie the 25th percentile rank across all genes and all lakes would be, 25/100(564+1)=141.25, or 141. If we arrange our data with gene expression being lowest to highest, whatever number in row 141 would be the 25th percentile.
+
+Also here it becomes very obvious that some of this dataset has very few representatives (like the Rivers dataset) thus conclusions drawn might be a little less robust, and that certain regions upregulate or downregulate certain opsins (RH2A in Malawi vs LWS in Rivers and Victoria, for example)
+
+## Q4
+
+4a: Calculate the Carleton Visual statistic
+
+```{r}
+
+#calculations
+cichlids$SSC <- (cichlids$SWS1*368 + cichlids$SWS2B*425 + cichlids$SWS2A*455)/(cichlids$SWS1 + cichlids$SWS2B + cichlids$SWS2A)
+cichlids$DC <- (cichlids$RH2B*488 + cichlids$RH2A*523 + cichlids$LWS*565)/
+  (cichlids$RH2B + cichlids$RH2A + cichlids$LWS)
+
+#plot
+ggplot(cichlids, aes(x=SSC, y=DC))+
+  geom_point()+
+  theme_classic()+
+  xlab("SSC")+
+  ylab("SDC")+
+  theme(text = element_text(size = 20), axis.text=element_text(size=13))
+
+```
+
+4b. Do you see any obvious outliers? Even if you know nothing about cichlids, speculate on potential drivers of outliers.
+
+A: There's definitely an outlier point that's sitting at about \~460 SSC nd \~510 SDC, as well as another outlier at \~375 SSC and \~550 SDC. There are a couple of others as well, this statistic doesn't have a super obvious trend. There's sort of a direct linear correlation, but it's not strong.
+
+As for potential drivers of outliers, we're looking across a number of species and I have yet to look at any kind of trend. If there is one sample of a species that expresses odd opsins, for perhaps some kind of niche foraging style, that may result in an outlier, especially if compared to a large sample of a different species. Or, perhaps it was in the qpcr methodology, one sample was not frozen and some of the RNA degraded, or something like that.
+
+## Q5.
+
+Create your own data visualization.
+
+A: Let's figure out if there's any kind of species trend across the SSC and SDC statistics.
+
+```{r}
+
+#Step one: concatenate species names
+
+cichlids$SpeciesName <- paste(cichlids$Genus, cichlids$Species, sep="-")
+
+#summarize across species:
+
+cichlidsspeciessummarySSC <- cichlids %>%
+  group_by(SpeciesName) %>%
+  summarize(meanSSC = mean(SSC))
+
+ggplot(cichlidsspeciessummarySSC, aes(x=SpeciesName, y=meanSSC))+
+  geom_bar(stat="identity", position="dodge")+
+  geom_point(cichlids, mapping=aes(x=SpeciesName, y=SSC))+
+  theme_classic()+
+  xlab("Species")+
+  ylab("SSC")+
+  theme(text = element_text(size = 20), 
+        axis.text=element_text(size=5), 
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+
+#well, not really, but let's follow through to the end with SCD too:
+
+cichlidsspeciessummarySDC <- cichlids %>%
+  group_by(SpeciesName) %>%
+  summarize(meanDC = mean(DC))
+
+ggplot(cichlidsspeciessummarySDC, aes(x=SpeciesName, y=meanDC))+
+  geom_bar(stat="identity", position="dodge")+
+  geom_point(cichlids, mapping=aes(x=SpeciesName, y=DC))+
+  theme_classic()+
+  xlab("Species")+
+  ylab("SDC")+
+  theme(text = element_text(size = 20), 
+        axis.text=element_text(size=5), 
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+
+#let's get even more abstract and just give this a try
+
+cichlids$SDCoverSSC <- cichlids$DC/cichlids$SSC
+
+ggplot(cichlids, aes(x=SpeciesName, y=SDCoverSSC))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  xlab("Species")+
+  ylab("SDC over SSC")+
+  theme(text = element_text(size = 20), 
+        axis.text=element_text(size=5), 
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+
+ggplot(cichlids, aes(x=SpeciesName, y=SSC, fill=Foraging))+
+  geom_bar(stat="identity", position="dodge")+
+  theme_classic()+
+  xlab("Species")+
+  ylab("SSC")+
+  theme(#text = element_text(size = 20), 
+        axis.text=element_text(size=5), 
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+
+
+```
+
+A: Well, that was kind of a fruitless search. There's much more species variability in SSC than SDC, though I think to really make anything meaningful out of it I'd have to introduce a third variable like location or foraging style to really answer my "is there some weird predator that's got funky eyes" question.
+
+Okay, because I was curious (that's why this last plot doesn't have a nice color palette or text formatting) -- generally the benthic invertebrate and benthos foraging animals have higher expression of SSC, the short wavelengths. Perhaps because they're at the bottom of the lake, and need that deep penetrating light to be absorbed well to hunt!

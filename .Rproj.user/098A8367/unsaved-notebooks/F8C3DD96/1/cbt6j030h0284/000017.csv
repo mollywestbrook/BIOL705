@@ -1,0 +1,32 @@
+"0","likSingle1 = function(parameters, x) {
+  return(dnorm(x, mean=parameters[""mu1""], sd=parameters[""sd1""]))
+}
+llikAll1 = function(parameters, x) {
+  #if (any(parameters < 0) || parameters[""p1""] > 1) {
+  #  return(-Inf)
+  #  } else {
+      return(sum(log(likSingle1(parameters, x))))
+   # }
+}
+
+#our initial parameters:
+parameterInitialVals = c(mu1 = 0, sd1 = 2)
+#and the rest of the code
+o=optim(par=parameterInitialVals, fn=llikAll1, x=cichlids$SWS1, control=list(fnscale=-1))
+o$par #MLE
+"
+"1","     mu1 "
+"1","     sd1 "
+"1","
+"
+"1","6.790430 "
+"1","7.717622 "
+"1","
+"
+"0","MLL1=o$value # save the maximum log likelihood for 1-mode model"
+"0","MLL1"
+"1","[1]"
+"1"," -325.492"
+"1","
+"
+"0","hist(cichlids$SWS1, probability=TRUE, breaks=50, xlab=""SWS1 gene expression"")"

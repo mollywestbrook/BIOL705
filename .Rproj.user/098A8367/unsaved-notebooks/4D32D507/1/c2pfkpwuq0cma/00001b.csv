@@ -1,0 +1,2 @@
+"0","plot(x = treegrowth$precip, y = treegrowth$rw_mm, col=treegrowth$elev_m, xlab = ""Precipitation "","
+"0","ylab = ""Ring width (mm)"")"

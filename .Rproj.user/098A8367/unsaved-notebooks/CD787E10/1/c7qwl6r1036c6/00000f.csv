@@ -1,0 +1,8 @@
+"0","powercalc <- function(nc, pc, nw, pw) {
+  nreps = 0
+  for i in 1:1000 {
+"
+"2","Error: unexpected symbol in:
+""  nreps = 0
+  for i""
+"

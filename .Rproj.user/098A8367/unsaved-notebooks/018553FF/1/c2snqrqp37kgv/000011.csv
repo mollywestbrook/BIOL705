@@ -1,0 +1,4 @@
+"0","cichlidstmp <- melt(cichlids, value.name=""RelativeFrequency"", id=c(""Lake"", ""Genus"", ""Species"", ""Location"", ""Habitat"", ""Forging"", ""WaterClarity""))
+"
+"2","Error: id variables not found in data: Forging
+"
